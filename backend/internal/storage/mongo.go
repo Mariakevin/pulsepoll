@@ -69,10 +69,6 @@ func (m *Mongo) ensureIndexes(ctx context.Context) error {
 			Keys:    bson.D{{Key: "owner_id", Value: 1}, {Key: "created_at", Value: -1}},
 			Options: options.Index().SetName("idx_polls_owner_created"),
 		},
-		{
-			Keys:    bson.D{{Key: "created_at", Value: -1}},
-			Options: options.Index().SetName("idx_polls_created_at"),
-		},
 	}); err != nil {
 		return fmt.Errorf("polls indexes: %w", err)
 	}
@@ -86,10 +82,6 @@ func (m *Mongo) ensureIndexes(ctx context.Context) error {
 		{
 			Keys:    bson.D{{Key: "poll_id", Value: 1}, {Key: "option_id", Value: 1}},
 			Options: options.Index().SetName("idx_votes_poll_option"),
-		},
-		{
-			Keys:    bson.D{{Key: "poll_id", Value: 1}, {Key: "created_at", Value: -1}},
-			Options: options.Index().SetName("idx_votes_poll_created"),
 		},
 	}); err != nil {
 		return fmt.Errorf("votes indexes: %w", err)

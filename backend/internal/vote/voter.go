@@ -50,6 +50,20 @@ func NewVoterIdentity(secret string, secure bool, sameSite, domain string) *Vote
 	}
 }
 
+// DeriveKey maps a raw voter identity to its per-poll storage key:
+// HMAC-SHA256(secret, pollID + "|" + rawKey). Stored voter keys are therefore
+// unlinkable across polls and do not reveal the underlying user/anon identity
+// in MongoDB or Redis at rest. Callers pass the raw identity; services derive
+// exactly once at their boundary (CastVote / HasVoted / lookupVoteChoice).
+func (v *VoterIdentity) DeriveKey(pollID, rawKey string) string {
+	if rawKey == "" {
+		return ""
+	}
+	mac := hmac.New(sha256.New, v.secret)
+	mac.Write([]byte(pollID + "|" + rawKey))
+	return "vk:" + hex.EncodeToString(mac.Sum(nil))
+}
+
 // PeekKey returns the stable voter key if already identifiable, or empty string.
 // Does not set a cookie on read-only endpoints.
 func (v *VoterIdentity) PeekKey(c *gin.Context) string {

@@ -26,17 +26,19 @@ var (
 // Service validates votes, persists them durably in MongoDB, updates Redis atomically,
 // and publishes realtime update events over Redis Pub/Sub.
 type Service struct {
-	votes *mongo.Collection
-	polls *poll.Service
-	cache *poll.Cache
+	votes  *mongo.Collection
+	polls  *poll.Service
+	cache  *poll.Cache
+	voters *VoterIdentity
 }
 
 // NewService creates a vote Service.
-func NewService(db *mongo.Database, polls *poll.Service, cache *poll.Cache) *Service {
+func NewService(db *mongo.Database, polls *poll.Service, cache *poll.Cache, voters *VoterIdentity) *Service {
 	return &Service{
-		votes: db.Collection("votes"),
-		polls: polls,
-		cache: cache,
+		votes:  db.Collection("votes"),
+		polls:  polls,
+		cache:  cache,
+		voters: voters,
 	}
 }
 
@@ -73,6 +75,12 @@ func (s *Service) CastVote(ctx context.Context, pollID, optionID, userID, voterK
 	}
 	if !validOption {
 		return nil, ErrInvalidOption
+	}
+
+	// Derive the per-poll storage key once; everything below (Mongo insert,
+	// Redis voters/choices) uses it, never the raw identity.
+	if s.voters != nil && voterKey != "" {
+		voterKey = s.voters.DeriveKey(pollID, voterKey)
 	}
 
 	// Fast-path duplicate check in Redis when cache is warm.
@@ -133,6 +141,15 @@ func (s *Service) CastVote(ctx context.Context, pollID, optionID, userID, voterK
 	}
 	doc = freshDoc
 
+	// Bump the durable document version; it is the authoritative monotonic
+	// version carried by the response and the live SSE event below.
+	if ver, verr := s.polls.BumpPollVersion(ctx, pollID); verr == nil {
+		doc.Version = ver
+		if aerr := s.polls.ApplyVoteResult(ctx, pollID, optionID, ver); aerr != nil {
+			slog.Warn("apply_vote_result_failed", "poll_id", pollID, "err", aerr)
+		}
+	}
+
 	// Update Redis counts, voters set, and monotonic version atomically via Lua script.
 	snap, warm, err := s.cache.ApplyVoteAtomic(ctx, doc, voterKey, optionID)
 	if err != nil || !warm {
@@ -148,6 +165,10 @@ func (s *Service) CastVote(ctx context.Context, pollID, optionID, userID, voterK
 	}
 
 	// Publish live update to all SSE subscribers via Redis Pub/Sub.
+	// NOTE: snap.Version (from the atomic Lua counter) is intentionally used
+	// for the event, not doc.Version: Lua assigns versions in apply order, so
+	// the highest version always carries the complete total. The durable doc
+	// version (bumped above) seeds the Redis counter after cache loss.
 	if err := realtime.Publish(ctx, s.cache.Client(), realtime.Event{
 		Type:         realtime.EventVoteUpdated,
 		PollID:       pollID,

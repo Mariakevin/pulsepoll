@@ -37,6 +37,15 @@ All Viewers ◀──SSE /api/polls/:id/events──── Multiplexed Hub ◀�
 - Combined with Redis per-IP-per-poll rate limiting (`30 req/min`).
 - *Tradeoff:* Clearing browser cookies and local storage allows an anonymous visitor to vote again. That keeps voting frictionless (no forced login for the audience) while preventing accidental or casual double voting.
 
+## Data Design & Architecture Decisions
+
+- **MongoDB collections:** `users` (unique email), `polls` (embedded options, owner+created index), `votes` (immutable; unique `(poll_id, voter_key)`), and `poll_results` — a materialized read model (`_id = poll_id`, per-option `counts`, `total_votes`, `version`) incremented atomically (`$inc`) on every committed vote. Dashboard listing reads it in one bulk query instead of aggregating votes per poll.
+- **Durable poll version:** every poll document carries a monotonic `version` incremented atomic­ally on each vote/poll update (`FindOneAndUpdate $inc`). It seeds the Redis version counter after cache loss, so SSE ordering survives Redis flushes/eviction. Live event versions come from the Redis Lua counter, which assigns them in apply order (highest version ⇒ complete total).
+- **Per-poll derived voter keys:** stored voter keys are `HMAC-SHA256(secret, poll_id + "|" + identity)` (`vk:…`), never raw `user:<id>`/`anon:<id>`. A database dump therefore cannot correlate one voter's choices across polls. (Tradeoff: pre-migration votes keep legacy keys; flushing Redis rebuilds caches from MongoDB.)
+- **Redis keyspace:** hash-tagged per poll (`poll:{id}:counts|voters|choices|version|ready|lock`) so cluster slots co-locate; TTLs are **anchored** to poll lifecycle (expiry + 24h grace, else creation + 30d cap) instead of sliding on every vote.
+- **Hydration:** cache rebuilds coalesce via in-process `singleflight` plus a Redis lock with fencing tokens — a slow hydrator whose lock was superseded aborts its write instead of overwriting newer counts; writes are transactional (`TxPipeline` + Lua version seeding).
+- **Realtime transport choice:** Redis Pub/Sub + SSE with snapshot-on-(re)connect and client resync was chosen over Redis Streams. Streams would add durable replay (`Last-Event-ID`), but the snapshot+resync pattern already guarantees no missed visible state with far less memory/complexity; revisit Streams only if offline event replay is ever required.
+
 ## Repository Structure
 
 ```text

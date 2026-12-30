@@ -14,12 +14,29 @@ import (
 
 var ErrStaleHydrate = errors.New("stale hydration: lock superseded")
 
-func countsKey(pollID string) string  { return "poll:" + pollID + ":counts" }
-func choicesKey(pollID string) string { return "poll:" + pollID + ":choices" }
-func votersKey(pollID string) string  { return "poll:" + pollID + ":voters" }
-func readyKey(pollID string) string   { return "poll:" + pollID + ":ready" }
-func versionKey(pollID string) string { return "poll:" + pollID + ":version" }
-func lockKey(pollID string) string    { return "poll:" + pollID + ":lock" }
+// All keys for a poll share the {pollID} hash tag so they co-locate on one
+// Redis Cluster slot (single-node Redis ignores tags).
+func countsKey(pollID string) string  { return "poll:{" + pollID + "}:counts" }
+func choicesKey(pollID string) string { return "poll:{" + pollID + "}:choices" }
+func votersKey(pollID string) string  { return "poll:{" + pollID + "}:voters" }
+func readyKey(pollID string) string   { return "poll:{" + pollID + "}:ready" }
+func versionKey(pollID string) string { return "poll:{" + pollID + "}:version" }
+func lockKey(pollID string) string    { return "poll:{" + pollID + "}:lock" }
+
+// anchorTTL returns cache retention anchored to the poll's lifecycle rather
+// than sliding with every vote: expiry + 24h grace for expiring polls, or
+// creation + 30d cap for open-ended polls (rebuilt from MongoDB afterwards).
+func anchorTTL(p *Poll) time.Duration {
+	end := p.CreatedAt.Add(30 * 24 * time.Hour)
+	if p.ExpiresAt != nil {
+		end = p.ExpiresAt.Add(24 * time.Hour)
+	}
+	d := time.Until(end)
+	if d < time.Hour {
+		d = time.Hour
+	}
+	return d
+}
 
 // atomicVoteScript updates Redis vote tracking, counts, version, and TTLs atomically.
 // It refuses to double-increment if the voter key is already in the voters set.
@@ -112,9 +129,10 @@ func (c *Cache) InitPoll(ctx context.Context, poll *Poll) error {
 	if len(fields) > 0 {
 		pipe.HSet(ctx, countsKey(id), fields)
 	}
-	pipe.Set(ctx, versionKey(id), 0, c.ttl)
-	pipe.Set(ctx, readyKey(id), "1", c.ttl)
-	pipe.Expire(ctx, countsKey(id), c.ttl)
+	ttl := anchorTTL(poll)
+	pipe.Set(ctx, versionKey(id), 0, ttl)
+	pipe.Set(ctx, readyKey(id), "1", ttl)
+	pipe.Expire(ctx, countsKey(id), ttl)
 	_, err := pipe.Exec(ctx)
 	return err
 }
@@ -168,7 +186,7 @@ func (c *Cache) Hydrate(ctx context.Context, poll *Poll, counts map[string]int64
 	pipe.Del(ctx, countsKey(id), votersKey(id), choicesKey(id))
 	if len(hashFields) > 0 {
 		pipe.HSet(ctx, countsKey(id), hashFields)
-		pipe.Expire(ctx, countsKey(id), c.ttl)
+		pipe.Expire(ctx, countsKey(id), anchorTTL(poll))
 	}
 	for start := 0; start < len(voterKeys); start += 500 {
 		end := start + 500
@@ -182,7 +200,7 @@ func (c *Cache) Hydrate(ctx context.Context, poll *Poll, counts map[string]int64
 		pipe.SAdd(ctx, votersKey(id), members...)
 	}
 	if len(voterKeys) > 0 {
-		pipe.Expire(ctx, votersKey(id), c.ttl)
+		pipe.Expire(ctx, votersKey(id), anchorTTL(poll))
 	}
 	if len(choices) > 0 {
 		fields := make(map[string]any, len(choices))
@@ -190,13 +208,17 @@ func (c *Cache) Hydrate(ctx context.Context, poll *Poll, counts map[string]int64
 			fields[vk] = optID
 		}
 		pipe.HSet(ctx, choicesKey(id), fields)
-		pipe.Expire(ctx, choicesKey(id), c.ttl)
+		pipe.Expire(ctx, choicesKey(id), anchorTTL(poll))
 	}
-	pipe.Set(ctx, readyKey(id), "1", c.ttl)
+	pipe.Set(ctx, readyKey(id), "1", anchorTTL(poll))
 	if _, err := pipe.Exec(ctx); err != nil {
 		return 0, err
 	}
-	ver, err := seedVersionScript.Run(ctx, c.rdb, []string{versionKey(id), lockKey(id)}, total, lockToken, int64(c.ttl.Seconds())).Int64()
+	want := total
+	if poll.Version > want {
+		want = poll.Version
+	}
+	ver, err := seedVersionScript.Run(ctx, c.rdb, []string{versionKey(id), lockKey(id)}, want, lockToken, int64(anchorTTL(poll).Seconds())).Int64()
 	if err != nil {
 		return 0, err
 	}
@@ -249,7 +271,7 @@ func (c *Cache) HasVoter(ctx context.Context, pollID, voterKey string) (bool, bo
 // Returns (snapshot, cacheWarm, error).
 func (c *Cache) ApplyVoteAtomic(ctx context.Context, poll *Poll, voterKey, optionID string) (*CountsSnapshot, bool, error) {
 	id := poll.ID.Hex()
-	ttlSec := int64(c.ttl.Seconds())
+	ttlSec := int64(anchorTTL(poll).Seconds())
 	res, err := atomicVoteScript.Run(
 		ctx,
 		c.rdb,
@@ -305,21 +327,6 @@ func (c *Cache) GetVoteChoice(ctx context.Context, pollID, voterKey string) (str
 		return "", false, true, nil
 	}
 	return optID, true, true, nil
-}
-
-// BumpVersion increments the poll's monotonic version counter for non-vote mutations.
-func (c *Cache) BumpVersion(ctx context.Context, pollID string) int64 {
-	ver, err := c.rdb.Incr(ctx, versionKey(pollID)).Result()
-	if err != nil {
-		// Never substitute a timestamp: that mixes version domains and breaks
-		// client monotonicity guards. Fall back to the last known value.
-		if cur, gerr := c.rdb.Get(ctx, versionKey(pollID)).Int64(); gerr == nil {
-			return cur
-		}
-		return 0
-	}
-	_ = c.rdb.Expire(ctx, versionKey(pollID), c.ttl).Err()
-	return ver
 }
 
 // Delete removes all cached Redis keys for a deleted poll.
