@@ -1,8 +1,9 @@
+import { memo } from 'react';
 import { Check } from 'lucide-react';
 import type { OptionResult } from '../types/api';
 import { formatPercent, formatVoteCount } from '../utils/format';
 
-export function ResultBars({
+export const ResultBars = memo(function ResultBars({
   options,
   totalVotes,
   votedOptionId,
@@ -29,17 +30,17 @@ export function ResultBars({
             role="listitem"
             className={`relative overflow-hidden rounded-md border bg-white p-3.5 shadow-soft transition-colors ${
               isVoted
-                ? 'border-[#171717] ring-1 ring-red-100'
+                ? 'border-ink ring-1 ring-red-100'
                 : isLeader
                   ? 'border-amber-300'
-                  : 'border-[#D8D5C9]'
+                  : 'border-line'
             } ${isFlashing ? 'vote-flash' : ''}`}
           >
             {/* Background progress bar */}
             <div
               className={`pointer-events-none absolute inset-y-0 left-0 transition-[width] duration-500 ease-out ${
                 isVoted
-                  ? 'bg-[#D92B1F]/12'
+                  ? 'bg-ink/10'
                   : isLeader
                     ? 'bg-amber-500/15'
                     : 'bg-slate-900/[0.045]'
@@ -53,12 +54,12 @@ export function ResultBars({
                 {isVoted ? (
                   <span
                     aria-hidden="true"
-                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#171717] text-white"
+                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-cta btn-press text-on-cta"
                   >
                     <Check className="h-3 w-3 stroke-[3]" aria-hidden="true" />
                   </span>
                 ) : null}
-                <span className="break-words text-sm font-semibold text-[#171717]">
+                <span className="break-words text-sm font-semibold text-ink">
                   {opt.text}
                   {isVoted ? <span className="sr-only"> (your vote)</span> : null}
                   {isLeader && !isVoted && totalVotes > 0 ? (
@@ -66,7 +67,7 @@ export function ResultBars({
                   ) : null}
                 </span>
                 {isVoted ? (
-                  <span aria-hidden="true" className="hidden shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-[#B42318] sm:inline-flex">
+                  <span aria-hidden="true" className="hidden shrink-0 rounded-full bg-paper-dim px-2 py-0.5 text-[11px] font-semibold text-ink sm:inline-flex">
                     Your vote
                   </span>
                 ) : null}
@@ -78,16 +79,16 @@ export function ResultBars({
               </div>
 
               <div className="flex shrink-0 items-baseline gap-2.5 font-mono tabular-nums">
-                <span className="text-xs text-[#44403C]">
+                <span className="text-xs text-body">
                   {formatVoteCount(opt.count)}
                 </span>
                 <span
-                  className={`w-11 text-right text-sm font-semibold ${
+                  className={`w-16 text-right text-xl font-extrabold tabular-nums ${
                     isVoted
-                      ? 'text-[#B42318]'
+                      ? 'text-ink underline decoration-2 underline-offset-4'
                       : isLeader
                         ? 'text-amber-800'
-                        : 'text-[#171717]'
+                        : 'text-ink'
                   }`}
                 >
                   {pct}%
@@ -97,7 +98,7 @@ export function ResultBars({
 
             {/* Thin crisp accent track along the bottom edge (accessible progressbar) */}
             <div
-              className="relative mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E3E1D5]"
+              className="relative mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-paper-dim"
               role="progressbar"
               aria-valuenow={pct}
               aria-valuemin={0}
@@ -107,7 +108,7 @@ export function ResultBars({
               <div
                 className={`h-full rounded-full transition-[width] duration-500 ease-out ${
                   isVoted
-                    ? 'bg-[#171717]'
+                    ? 'bg-ink'
                     : isLeader
                       ? 'bg-amber-500'
                       : 'bg-slate-500'
@@ -121,4 +122,4 @@ export function ResultBars({
       })}
     </div>
   );
-}
+});

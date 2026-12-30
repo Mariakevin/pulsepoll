@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { preloadHandlers, preloadRoute } from '../utils/preloadRoutes';
 import {
   BarChart3,
   Check,
@@ -19,7 +20,9 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmptyState } from '../components/EmptyState';
 import { Layout } from '../components/Layout';
 import { PollStatusBadge } from '../components/PollStatusBadge';
-import { ShareModal } from '../components/ShareModal';
+const ShareModal = lazy(() =>
+  import('../components/ShareModal').then((m) => ({ default: m.ShareModal })),
+);
 import { useAuth } from '../context/AuthContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import type { PollStatus, PollSummary } from '../types/api';
@@ -56,7 +59,11 @@ export function DashboardPage() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  const loadInFlightRef = useRef(false);
+
   const loadPolls = useCallback(async (isManual = false) => {
+    if (loadInFlightRef.current) return;
+    loadInFlightRef.current = true;
     setError(null);
     if (isManual) setRefreshing(true);
     try {
@@ -71,6 +78,7 @@ export function DashboardPage() {
           : 'Could not load your polls. Please refresh.',
       );
     } finally {
+      loadInFlightRef.current = false;
       setLoading(false);
       if (isManual) setRefreshing(false);
     }
@@ -96,8 +104,12 @@ export function DashboardPage() {
   }, [loadPolls]);
 
   const stats = useMemo(() => {
-    const openCount = polls.filter((p) => p.status === 'open').length;
-    const totalVotes = polls.reduce((sum, p) => sum + p.total_votes, 0);
+    let openCount = 0;
+    let totalVotes = 0;
+    for (const p of polls) {
+      if (p.status === 'open') openCount += 1;
+      totalVotes += p.total_votes;
+    }
     return { total: polls.length, openCount, totalVotes };
   }, [polls]);
 
@@ -180,10 +192,10 @@ export function DashboardPage() {
     <Layout>
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="text-sm font-medium text-[#44403C]">
+          <p className="text-sm font-medium text-body">
             {user ? `Hi, ${user.name}` : 'Dashboard'}
           </p>
-          <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight text-[#171717]">
+          <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight text-ink">
             Your polls
           </h1>
         </div>
@@ -192,15 +204,16 @@ export function DashboardPage() {
             type="button"
             disabled={refreshing || loading}
             onClick={() => void loadPolls(true)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#D8D5C9] bg-white px-3.5 py-2.5 text-sm font-medium text-[#44403C] shadow-soft transition hover:border-[#A8A294] hover:text-[#171717] disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-md border border-line bg-white px-3.5 py-2.5 text-sm font-medium text-body shadow-soft transition hover:border-line-strong hover:text-ink disabled:opacity-60"
             aria-label="Refresh vote counts"
           >
             <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>Refresh</span>
           </button>
           <Link
-            to="/polls/new"
-            className="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#171717] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#2A2A2A]"
+            {...preloadHandlers('newPoll')}
+                          to="/polls/new"
+            className="inline-flex items-center justify-center gap-1.5 rounded-md bg-cta btn-press px-4 py-2.5 text-sm font-semibold text-on-cta shadow-sm transition hover:bg-ink-soft"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             Create new poll
@@ -209,28 +222,28 @@ export function DashboardPage() {
       </div>
 
       {/* Stat strip */}
-      <div className="mt-6 grid grid-cols-3 gap-3 sm:gap-4">
-        <div className="rounded-lg border border-[#D8D5C9] bg-white p-4 shadow-soft sm:p-5">
-          <p className="text-xs font-semibold text-[#44403C]">
+      <div className="mt-6 grid grid-cols-1 min-[420px]:grid-cols-3 gap-3 sm:gap-4">
+        <div className="rounded-lg border border-line bg-white p-4 shadow-soft sm:p-5">
+          <p className="text-xs font-semibold text-body">
             Total polls
           </p>
-          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#171717]">
+          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-ink">
             {stats.total}
           </p>
         </div>
-        <div className="rounded-lg border border-[#D8D5C9] bg-white p-4 shadow-soft sm:p-5">
-          <p className="text-xs font-semibold text-[#44403C]">
+        <div className="rounded-lg border border-line bg-white p-4 shadow-soft sm:p-5">
+          <p className="text-xs font-semibold text-body">
             Open now
           </p>
           <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-600">
             {stats.openCount}
           </p>
         </div>
-        <div className="rounded-lg border border-[#D8D5C9] bg-white p-4 shadow-soft sm:p-5">
-          <p className="text-xs font-semibold text-[#44403C]">
+        <div className="rounded-lg border border-line bg-white p-4 shadow-soft sm:p-5">
+          <p className="text-xs font-semibold text-body">
             Total votes
           </p>
-          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#B42318]">
+          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-ink underline decoration-2 underline-offset-4">
             {stats.totalVotes.toLocaleString()}
           </p>
         </div>
@@ -253,7 +266,7 @@ export function DashboardPage() {
       ) : null}
 
       {/* Filter tabs */}
-      <div className="mt-6 flex flex-wrap items-center gap-2 border-b border-[#D8D5C9] pb-3">
+      <div className="mt-6 flex flex-wrap items-center gap-2 border-b border-line pb-3">
         {(['all', 'open', 'draft', 'closed'] as const).map((tab) => {
           const active = filter === tab;
           return (
@@ -264,8 +277,8 @@ export function DashboardPage() {
               onClick={() => setFilter(tab)}
               className={`rounded-lg px-3 py-1.5 text-xs min-h-11 sm:min-h-0 font-semibold capitalize transition ${
                 active
-                  ? 'bg-[#171717] text-white'
-                  : 'text-[#44403C] hover:bg-black/5 hover:text-[#171717]'
+                  ? 'bg-cta btn-press text-on-cta'
+                  : 'text-body hover:bg-black/5 hover:text-ink'
               }`}
             >
               {tab}
@@ -283,10 +296,10 @@ export function DashboardPage() {
             </span>
             <div aria-hidden="true" className="grid gap-4 md:grid-cols-2">
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="rounded-lg border border-[#D8D5C9] bg-white p-5 shadow-soft">
-                  <div className="h-3 w-20 animate-pulse rounded bg-[#E3E1D5]" />
-                  <div className="mt-3 h-6 w-2/3 animate-pulse rounded bg-[#E3E1D5]" />
-                  <div className="mt-5 h-9 w-40 animate-pulse rounded-lg bg-[#E3E1D5]" />
+                <div key={i} className="rounded-lg border border-line bg-white p-5 shadow-soft">
+                  <div className="h-3 w-20 animate-pulse rounded bg-paper-dim" />
+                  <div className="mt-3 h-6 w-2/3 animate-pulse rounded bg-paper-dim" />
+                  <div className="mt-5 h-9 w-40 animate-pulse rounded-lg bg-paper-dim" />
                 </div>
               ))}
             </div>
@@ -298,8 +311,9 @@ export function DashboardPage() {
             description="Create your first live poll, copy its share link, and watch audience votes stream in real time."
             action={
               <Link
-                to="/polls/new"
-                className="inline-flex items-center gap-1.5 rounded-md bg-[#171717] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#2A2A2A]"
+                {...preloadHandlers('newPoll')}
+                          to="/polls/new"
+                className="inline-flex items-center gap-1.5 rounded-md bg-cta btn-press px-4 py-2.5 text-sm font-semibold text-on-cta shadow-sm transition hover:bg-ink-soft"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 Create your first poll
@@ -319,46 +333,46 @@ export function DashboardPage() {
               return (
                 <article
                   key={poll.id}
-                  className="flex flex-col justify-between rounded-lg border border-[#D8D5C9] bg-white p-5 shadow-soft transition hover:border-[#A8A294] hover:shadow-lift"
+                  className="flex flex-col justify-between rounded-lg border border-line bg-white p-5 shadow-soft transition [content-visibility:auto] [contain-intrinsic-size:auto_190px] hover:border-line-strong"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-2">
                         <PollStatusBadge status={poll.status} />
-                        <span className="font-mono text-xs text-[#44403C]">
+                        <span className="font-mono text-xs text-body">
                           {poll.option_count} options
                         </span>
                       </div>
-                      <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[#171717]">
+                      <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-ink">
                         {formatVoteCount(poll.total_votes)}
                       </span>
                     </div>
 
                     <Link
                       to={`/polls/${poll.id}`}
-                      className="mt-3 block font-display text-lg font-bold leading-snug text-[#171717] transition hover:text-[#B42318]"
+                      className="mt-3 block font-display text-lg font-bold leading-snug text-ink transition hover:text-ink underline decoration-2 underline-offset-4"
                     >
                       {poll.question}
                     </Link>
 
                     {poll.description ? (
-                      <p className="mt-1 line-clamp-2 text-sm text-[#44403C]">
+                      <p className="mt-1 line-clamp-2 text-sm text-body">
                         {poll.description}
                       </p>
                     ) : null}
 
                     {poll.expires_at && poll.status !== 'closed' ? (
-                      <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-[#44403C]">
+                      <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-body">
                         <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                         Closes {formatDateTime(poll.expires_at)}
                       </p>
                     ) : null}
                   </div>
 
-                  <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[#D8D5C9] pt-4">
+                  <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">
                     <Link
                       to={`/polls/${poll.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#171717] px-3 py-1.5 text-xs min-h-11 sm:min-h-0 font-semibold text-white transition hover:bg-[#2A2A2A]"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-cta btn-press px-3 py-1.5 text-xs min-h-11 sm:min-h-0 font-semibold text-on-cta transition hover:bg-ink-soft"
                     >
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                       Open live
@@ -367,8 +381,10 @@ export function DashboardPage() {
                     {poll.status !== 'draft' ? (
                       <button
                         type="button"
+                        onMouseEnter={() => preloadRoute('share')}
+                        onFocus={() => preloadRoute('share')}
                         onClick={() => setShareTarget(poll)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#D8D5C9] bg-white px-3 py-1.5 text-xs min-h-11 sm:min-h-0 font-semibold text-[#171717] transition hover:bg-[#EEEEE9]"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-xs min-h-11 sm:min-h-0 font-semibold text-ink transition hover:bg-surface"
                       >
                         <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
                         Share
@@ -376,8 +392,9 @@ export function DashboardPage() {
                     ) : null}
 
                     <Link
+                      {...preloadHandlers('editPoll')}
                       to={`/polls/${poll.id}/edit`}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#D8D5C9] bg-white px-2.5 py-1.5 text-xs font-medium text-[#44403C] transition hover:bg-[#EEEEE9] hover:text-[#171717]"
+                      className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-body transition hover:bg-surface hover:text-ink"
                       title="Edit poll"
                     >
                       <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
@@ -389,7 +406,7 @@ export function DashboardPage() {
                         type="button"
                         disabled={busy}
                         onClick={() => handleClosePoll(poll)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#D8D5C9] bg-white px-2.5 py-1.5 text-xs font-medium text-[#44403C] transition hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-body transition hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 disabled:opacity-50"
                       >
                         <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                         Close
@@ -399,7 +416,7 @@ export function DashboardPage() {
                         type="button"
                         disabled={busy}
                         onClick={() => handleReopenPoll(poll)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#D8D5C9] bg-white px-2.5 py-1.5 text-xs font-medium text-[#44403C] transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-body transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50"
                       >
                         <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                         {poll.status === 'draft' ? 'Publish' : 'Reopen'}
@@ -411,7 +428,7 @@ export function DashboardPage() {
                       disabled={busy}
                       onClick={() => setDeleteTarget(poll)}
                       aria-label={`Delete ${poll.question}`}
-                      className="ml-auto rounded-lg p-1.5 text-[#44403C] transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                      className="ml-auto rounded-lg p-1.5 text-body transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -423,16 +440,18 @@ export function DashboardPage() {
         )}
       </div>
 
-      <ShareModal
-        open={shareTarget !== null}
+      <Suspense fallback={null}>
+        <ShareModal
+          open={shareTarget !== null}
         title={shareTarget?.question ?? ''}
         url={
           shareTarget
             ? buildPublicShareUrl(shareTarget.id, shareTarget.share_url)
             : ''
         }
-        onClose={() => setShareTarget(null)}
-      />
+          onClose={() => setShareTarget(null)}
+        />
+      </Suspense>
 
       <ConfirmDialog
         open={deleteTarget !== null}

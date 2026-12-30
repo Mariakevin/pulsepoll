@@ -51,11 +51,23 @@ function safeStorageSet(store: Storage | undefined, key: string, value: string |
   }
 }
 
+// Auth token is read on every API call; cache it in memory (sessionStorage
+// is per-tab, so no cross-tab staleness). The voter token in localStorage is
+// deliberately NOT cached: other tabs may rotate it.
+let cachedAuthToken: string | null | undefined;
+
 export function getAuthToken(): string | null {
-  return safeStorageGet(typeof window !== 'undefined' ? window.sessionStorage : undefined, AUTH_TOKEN_KEY);
+  if (cachedAuthToken === undefined) {
+    cachedAuthToken = safeStorageGet(
+      typeof window !== 'undefined' ? window.sessionStorage : undefined,
+      AUTH_TOKEN_KEY,
+    );
+  }
+  return cachedAuthToken;
 }
 
 export function setAuthToken(token: string | null): void {
+  cachedAuthToken = token;
   safeStorageSet(typeof window !== 'undefined' ? window.sessionStorage : undefined, AUTH_TOKEN_KEY, token);
 }
 

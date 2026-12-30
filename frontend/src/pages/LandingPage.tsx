@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { preloadRoute } from '../utils/preloadRoutes';
 import { ArrowRight, BarChart3, Link2, Radio, RotateCcw, ShieldCheck } from 'lucide-react';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
@@ -23,7 +24,7 @@ function extractPollId(raw: string): string | null {
 
 export function LandingPage() {
   useDocumentTitle('Live Polling, Instantly');
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const [demoOptions, setDemoOptions] = useState(INITIAL_DEMO);
   const [picked, setPicked] = useState<string | null>(null);
@@ -71,14 +72,14 @@ export function LandingPage() {
             Real-time results with zero page refresh
           </div>
 
-          <h1 className="mt-5 font-display text-4xl font-extrabold leading-[1.08] tracking-tight text-balance text-[#171717] sm:text-5xl lg:text-6xl">
+          <h1 className="mt-5 font-display text-[clamp(2.75rem,7vw,5.25rem)] font-extrabold leading-[0.98] tracking-tight text-balance text-ink">
             Ask the room.
             <br />
             Watch the answer{' '}
             <span>arrive live.</span>
           </h1>
 
-          <p className="mt-5 max-w-xl text-base leading-relaxed text-[#44403C] sm:text-lg">
+          <p className="mt-5 max-w-xl text-base leading-relaxed text-body sm:text-lg">
             Create a poll in seconds, share a link or QR code, and let everyone
             watching see every vote land instantaneously — backed by atomic Redis
             counters and durable MongoDB records.
@@ -86,15 +87,31 @@ export function LandingPage() {
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <Link
+              onMouseEnter={() => {
+                preloadRoute('newPoll');
+                preloadRoute('signup');
+              }}
+              onFocus={() => {
+                preloadRoute('newPoll');
+                preloadRoute('signup');
+              }}
               to={user ? '/polls/new' : '/signup'}
-              className="inline-flex items-center gap-2 rounded-md bg-[#171717] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#2A2A2A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D92B1F] focus-visible:ring-offset-2"
+              className="inline-flex items-center gap-2 rounded-md bg-cta btn-press px-5 py-3 text-sm font-semibold text-on-cta shadow-sm transition hover:bg-ink-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2"
             >
-              {user ? 'Create a live poll' : 'Start free — create a poll'}
+              {authLoading ? 'Create a live poll' : user ? 'Create a live poll' : 'Start free — create a poll'}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link
+              onMouseEnter={() => {
+                preloadRoute('dashboard');
+                preloadRoute('login');
+              }}
+              onFocus={() => {
+                preloadRoute('dashboard');
+                preloadRoute('login');
+              }}
               to={user ? '/dashboard' : '/login'}
-              className="inline-flex items-center rounded-md border border-[#A8A294] bg-white px-5 py-3 text-sm font-semibold text-[#171717] transition hover:border-[#171717] hover:bg-[#FFFFFF]"
+              className="inline-flex items-center rounded-md border border-line-strong bg-white px-5 py-3 text-sm font-semibold text-ink transition hover:border-ink hover:bg-surface"
             >
               {user ? 'Open dashboard' : 'Log in'}
             </Link>
@@ -108,7 +125,7 @@ export function LandingPage() {
           >
             <label
               htmlFor="join-poll-input"
-              className="block text-xs font-semibold text-[#44403C]"
+              className="block text-xs font-semibold text-body"
             >
               Already have a poll link?
             </label>
@@ -122,11 +139,11 @@ export function LandingPage() {
                   if (joinError) setJoinError(null);
                 }}
                 placeholder="Paste poll URL or 24-char ID"
-                className="min-w-0 flex-1 rounded-md border border-[#A8A294] bg-white px-3.5 py-2.5 font-mono text-xs text-[#171717] placeholder-[#44403C] shadow-soft focus:border-[#171717] focus:outline-none focus:ring-2 focus:ring-red-100"
+                className="min-w-0 flex-1 rounded-md border border-line-strong bg-white px-3.5 py-2.5 font-mono text-xs text-ink placeholder-body shadow-soft focus:border-ink focus:outline-none focus:ring-2 focus:ring-red-100"
               />
               <button
                 type="submit"
-                className="shrink-0 rounded-md bg-[#171717] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#2A2A2A]"
+                className="shrink-0 rounded-md bg-cta btn-press px-4 py-2.5 text-xs font-semibold text-on-cta transition hover:bg-ink-soft"
               >
                 Join poll
               </button>
@@ -141,21 +158,21 @@ export function LandingPage() {
 
         {/* Interactive local UI preview card */}
         <div className="lg:col-span-5">
-          <div className="relative overflow-hidden rounded-xl border-2 border-[#171717] bg-white p-6 shadow-lift">
+          <div className="relative overflow-hidden rounded-xl border-2 border-ink bg-white p-6 shadow-lift">
             <div className="flex items-center justify-between gap-3">
-              <span className="text-[11px] font-semibold text-[#44403C]">
+              <span className="text-[11px] font-semibold text-body">
                 Sample poll · UI preview
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D92B1F] bg-[#D92B1F] px-2.5 py-0.5 text-[11px] font-semibold text-white">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-accent bg-accent px-2.5 py-0.5 text-[11px] font-semibold text-white">
                 <span className="h-1.5 w-1.5 rounded-full bg-white" />
                 Local demo
               </span>
             </div>
 
-            <h2 className="mt-3 font-display text-lg font-bold text-[#171717]">
+            <h2 className="mt-3 font-display text-lg font-bold text-ink">
               What makes a live poll feel truly instant?
             </h2>
-            <p className="mt-1 text-xs text-[#44403C]">
+            <p className="mt-1 text-xs text-body">
               {picked
                 ? 'Simulated vote recorded (one vote per session, just like real polls).'
                 : 'Pick one option to preview the animated result bars.'}
@@ -174,22 +191,22 @@ export function LandingPage() {
                     onClick={() => handleDemoVote(opt.id)}
                     className={`group relative w-full overflow-hidden rounded-md border px-3.5 py-3 text-left transition disabled:cursor-default ${
                       isSelected
-                        ? 'border-[#171717] ring-1 ring-red-100'
-                        : 'border-[#D8D5C9] hover:border-[#171717] disabled:hover:border-[#D8D5C9]'
+                        ? 'border-ink ring-1 ring-red-100'
+                        : 'border-line hover:border-ink disabled:hover:border-line'
                     }`}
                   >
                     <span
                       className={`pointer-events-none absolute inset-y-0 left-0 transition-[width] duration-500 ease-out ${
-                        isSelected ? 'bg-[#D92B1F]/12' : 'bg-slate-900/[0.04]'
+                        isSelected ? 'bg-ink/10' : 'bg-slate-900/[0.04]'
                       }`}
                       style={{ width: `${pct}%` }}
                       aria-hidden="true"
                     />
                     <span className="relative flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-[#171717]">
+                      <span className="text-sm font-semibold text-ink">
                         {opt.label}
                       </span>
-                      <span className="font-mono text-xs font-semibold tabular-nums text-[#44403C]">
+                      <span className="font-mono text-xs font-semibold tabular-nums text-body">
                         {pct}%
                       </span>
                     </span>
@@ -198,7 +215,7 @@ export function LandingPage() {
               })}
             </div>
 
-            <div className="mt-4 flex items-center justify-between border-t border-[#D8D5C9] pt-3 text-xs text-[#44403C]">
+            <div className="mt-4 flex items-center justify-between border-t border-line pt-3 text-xs text-body">
               <span className="font-mono tabular-nums">
                 {totalDemo} sample votes
               </span>
@@ -206,7 +223,7 @@ export function LandingPage() {
                 <button
                   type="button"
                   onClick={resetDemo}
-                  className="inline-flex items-center gap-1 font-semibold text-[#B42318] hover:text-[#171717]"
+                  className="inline-flex items-center gap-1 font-semibold text-ink underline decoration-2 underline-offset-4 hover:text-ink"
                 >
                   <RotateCcw className="h-3 w-3" aria-hidden="true" />
                   Reset preview
@@ -220,42 +237,42 @@ export function LandingPage() {
       </section>
 
       {/* How it works */}
-      <section className="mt-8 border-t border-[#D8D5C9] pt-12">
+      <section className="mt-8 border-t border-line pt-12">
         <div className="grid gap-5 md:grid-cols-3">
-          <div className="rounded-lg border border-[#D8D5C9] bg-white p-6 shadow-soft transition">
-            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-red-50 text-[#B42318]">
+          <div className="rounded-lg border border-line bg-white p-6 shadow-soft transition">
+            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-red-50 text-ink underline decoration-2 underline-offset-4">
               <BarChart3 className="h-5 w-5" aria-hidden="true" />
             </div>
-            <h3 className="mt-4 font-display text-base font-bold text-[#171717]">
+            <h3 className="mt-4 font-display text-base font-bold text-ink">
               1. Create your poll
             </h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-[#44403C]">
+            <p className="mt-1.5 text-sm leading-relaxed text-body">
               Add a question, 2 to 6 options, an optional closing date, and
               choose whether results stay hidden until after someone votes.
             </p>
           </div>
 
-          <div className="rounded-lg border border-[#D8D5C9] bg-white p-6 shadow-soft transition">
+          <div className="rounded-lg border border-line bg-white p-6 shadow-soft transition">
             <div className="flex h-10 w-10 items-center justify-center rounded-md bg-emerald-50 text-emerald-600">
               <Link2 className="h-5 w-5" aria-hidden="true" />
             </div>
-            <h3 className="mt-4 font-display text-base font-bold text-[#171717]">
+            <h3 className="mt-4 font-display text-base font-bold text-ink">
               2. Share a link or QR code
             </h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-[#44403C]">
+            <p className="mt-1.5 text-sm leading-relaxed text-body">
               Every poll gets a clean public link and built-in QR code. Voters
               don&apos;t need an account to cast their vote.
             </p>
           </div>
 
-          <div className="rounded-lg border border-[#D8D5C9] bg-white p-6 shadow-soft transition">
+          <div className="rounded-lg border border-line bg-white p-6 shadow-soft transition">
             <div className="flex h-10 w-10 items-center justify-center rounded-md bg-amber-50 text-amber-600">
               <Radio className="h-5 w-5" aria-hidden="true" />
             </div>
-            <h3 className="mt-4 font-display text-base font-bold text-[#171717]">
+            <h3 className="mt-4 font-display text-base font-bold text-ink">
               3. Watch votes stream live
             </h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-[#44403C]">
+            <p className="mt-1.5 text-sm leading-relaxed text-body">
               Redis Lua scripts increment counts atomically and broadcast over
               Pub/Sub to every open Server-Sent Events stream instantly.
             </p>

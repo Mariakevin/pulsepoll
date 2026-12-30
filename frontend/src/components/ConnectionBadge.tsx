@@ -7,7 +7,7 @@ const CONFIG: Record<
   live: {
     label: 'Live',
     dot: 'bg-white',
-    text: 'bg-[#D92B1F] text-white border-[#D92B1F]',
+    text: 'bg-accent text-white border-accent',
     ping: true,
   },
   connecting: {

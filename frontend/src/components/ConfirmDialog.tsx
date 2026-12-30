@@ -27,7 +27,7 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#171717]/45 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4 backdrop-blur-xs"
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
@@ -37,16 +37,16 @@ export function ConfirmDialog({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className="w-full max-w-sm rounded-lg border border-[#D8D5C9] bg-white p-6 shadow-2xl outline-none"
+        className="w-full max-w-sm rounded-lg border border-line bg-white p-6 shadow-2xl outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <h2
           id="confirm-dialog-title"
-          className="font-display text-lg font-bold text-[#171717]"
+          className="font-display text-lg font-bold text-ink"
         >
           {title}
         </h2>
-        <p id="confirm-dialog-desc" className="mt-2 text-sm text-[#44403C]">
+        <p id="confirm-dialog-desc" className="mt-2 text-sm text-body">
           {description}
         </p>
         <div className="mt-6 flex items-center justify-end gap-2.5">
@@ -54,7 +54,7 @@ export function ConfirmDialog({
             type="button"
             disabled={busy}
             onClick={onCancel}
-            className="rounded-md border border-[#D8D5C9] bg-white px-4 py-2 text-sm font-medium text-[#44403C] transition hover:bg-[#EEEEE9] disabled:opacity-50"
+            className="rounded-md border border-line bg-white px-4 py-2 text-sm font-medium text-body transition hover:bg-surface disabled:opacity-50"
           >
             Cancel
           </button>
@@ -65,7 +65,7 @@ export function ConfirmDialog({
             className={`rounded-md px-4 py-2 text-sm font-semibold text-white transition disabled:opacity-50 ${
               destructive
                 ? 'bg-red-600 hover:bg-red-700'
-                : 'bg-[#171717] hover:bg-[#2A2A2A]'
+                : 'bg-ink hover:bg-ink-soft'
             }`}
           >
             {busy ? 'Working...' : confirmLabel}

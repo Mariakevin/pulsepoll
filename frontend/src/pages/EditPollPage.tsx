@@ -69,7 +69,7 @@ export function EditPollPage() {
     <Layout narrow>
       <Link
         to={id ? `/polls/${id}` : '/dashboard'}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-[#44403C] transition hover:text-[#171717]"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-body transition hover:text-ink"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         Back to poll
@@ -86,10 +86,10 @@ export function EditPollPage() {
       ) : (
         <>
           <div className="mt-4">
-            <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#171717]">
+            <h1 className="font-display text-3xl font-extrabold tracking-tight text-ink">
               Edit poll
             </h1>
-            <p className="mt-1.5 text-sm text-[#44403C]">
+            <p className="mt-1.5 text-sm text-body">
               Updates apply immediately for everyone currently viewing the poll.
             </p>
           </div>

@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Loader2, LogOut, Plus } from 'lucide-react';
+import { Loader2, LogOut, Moon, Plus, Sun } from 'lucide-react';
 import { useApiWaking } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { preloadHandlers } from '../utils/preloadRoutes';
 
 export function Layout({
   children,
@@ -12,6 +13,34 @@ export function Layout({
   narrow?: boolean;
 }) {
   const { user, logout, loading } = useAuth();
+  const [dark, setDark] = useState(false);
+
+  useEffect(() => {
+    let initial = false;
+    try {
+      const stored = window.localStorage.getItem('pulsepoll-theme');
+      initial = stored
+        ? stored === 'dark'
+        : window.matchMedia('(prefers-color-scheme: dark)').matches;
+    } catch {
+      initial = false;
+    }
+    setDark(initial);
+    document.documentElement.classList.toggle('dark', initial);
+  }, []);
+
+  const toggleDark = () => {
+    setDark((prev) => {
+      const next = !prev;
+      document.documentElement.classList.toggle('dark', next);
+      try {
+        window.localStorage.setItem('pulsepoll-theme', next ? 'dark' : 'light');
+      } catch {
+        // storage unavailable (private mode) — toggle still applies for the session
+      }
+      return next;
+    });
+  };
   const apiWaking = useApiWaking();
   const navigate = useNavigate();
 
@@ -24,42 +53,57 @@ export function Layout({
   };
 
   return (
-    <div className="relative flex min-h-screen flex-col overflow-x-clip bg-[#EEEEE9] text-[#171717]">
+    <div className="relative flex min-h-screen flex-col overflow-x-clip bg-surface text-ink">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-[#171717] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-cta btn-press focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-cta"
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-30 border-b border-[#D8D5C9] bg-white/80 shadow-[0_1px_16px_rgba(49,46,129,0.06)] backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-line bg-white/80 shadow-[0_1px_16px_rgba(49,46,129,0.06)] backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link
             to={user ? '/dashboard' : '/'}
-            className="flex items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D92B1F] focus-visible:ring-offset-2"
+            className="flex items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2"
           >
-            <span className="relative flex h-9 w-9 items-center justify-center rounded-md bg-[#171717]">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#D92B1F]" />
-              <span className="absolute h-2.5 w-2.5 animate-ping rounded-full bg-[#D92B1F] opacity-70" />
+            <span className="relative flex h-9 w-9 items-center justify-center rounded-md bg-ink">
+              <span className="h-2.5 w-2.5 rounded-full bg-accent" />
+              <span className="absolute h-2.5 w-2.5 animate-ping rounded-full bg-accent opacity-70" />
             </span>
-            <span className="font-display text-lg font-extrabold tracking-tight text-[#171717]">
+            <span className="font-display text-lg font-extrabold tracking-tight text-ink">
               PulsePoll
             </span>
           </Link>
 
           <nav className="flex items-center gap-2 sm:gap-3" aria-label="Primary">
+            <button
+              type="button"
+              onClick={toggleDark}
+              aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-pressed={dark}
+              className="inline-flex min-h-11 items-center justify-center rounded-md border border-line bg-white p-2 text-body transition hover:border-ink hover:text-ink sm:min-h-0"
+            >
+              {dark ? (
+                <Sun className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
             {loading ? (
-              <div className="h-9 w-28 animate-pulse rounded-lg bg-[#D8D5C9]/70" />
+              <div className="h-9 w-28 animate-pulse rounded-lg bg-line/70" />
             ) : user ? (
               <>
                 <Link
+                  {...preloadHandlers('dashboard')}
                   to="/dashboard"
-                  className="hidden rounded-lg px-3 py-2 text-sm font-medium text-[#44403C] transition hover:bg-black/5 hover:text-[#171717] sm:inline-flex"
+                  className="hidden rounded-lg px-3 py-2 text-sm font-medium text-body transition hover:bg-black/5 hover:text-ink sm:inline-flex"
                 >
                   Dashboard
                 </Link>
                 <Link
+                  {...preloadHandlers('newPoll')}
                   to="/polls/new"
-                  className="inline-flex items-center gap-1.5 rounded-md bg-[#171717] px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#2A2A2A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D92B1F] focus-visible:ring-offset-2"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-cta btn-press px-3.5 py-2 text-sm font-semibold text-on-cta shadow-sm transition hover:bg-ink-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   <span>New poll</span>
@@ -69,7 +113,7 @@ export function Layout({
                   onClick={handleLogout}
                   title={`Sign out (${user.email})`}
                   aria-label="Log out"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#D8D5C9] bg-white px-3 py-2 text-sm font-medium text-[#44403C] transition hover:border-[#A8A294] hover:text-[#171717] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D92B1F] focus-visible:ring-offset-2"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-line bg-white px-3 py-2 text-sm font-medium text-body transition hover:border-line-strong hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2"
                 >
                   <LogOut className="h-4 w-4" aria-hidden="true" />
                   <span className="hidden sm:inline">Log out</span>
@@ -78,14 +122,16 @@ export function Layout({
             ) : (
               <>
                 <Link
+                  {...preloadHandlers('login')}
                   to="/login"
-                  className="rounded-md px-3.5 py-2 text-sm font-medium text-[#44403C] transition hover:bg-black/5 hover:text-[#171717] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D92B1F] focus-visible:ring-offset-2"
+                  className="rounded-md px-3.5 py-2 text-sm font-medium text-body transition hover:bg-black/5 hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2"
                 >
                   Log in
                 </Link>
                 <Link
+                  {...preloadHandlers('signup')}
                   to="/signup"
-                  className="inline-flex items-center rounded-md bg-[#171717] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#2A2A2A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] focus-visible:ring-offset-2"
+                  className="inline-flex items-center rounded-md bg-cta btn-press px-4 py-2 text-sm font-semibold text-on-cta shadow-sm transition hover:bg-ink-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2"
                 >
                   Get started
                 </Link>
@@ -118,14 +164,6 @@ export function Layout({
         {children}
       </main>
 
-      <footer className="relative z-10 border-t border-[#D8D5C9] bg-white/70 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-5 text-xs text-[#44403C] sm:flex-row sm:px-6">
-          <p>PulsePoll — Real-time polling powered by React, Go (Gin), MongoDB &amp; Redis.</p>
-          <p className="text-[11px] text-[#44403C]">
-            Live via SSE + Redis Pub/Sub
-          </p>
-        </div>
-      </footer>
     </div>
   );
 }
