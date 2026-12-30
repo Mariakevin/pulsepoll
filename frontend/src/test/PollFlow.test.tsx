@@ -165,7 +165,7 @@ describe('PulsePoll main flows', () => {
     );
 
     const archHeading = await screen.findByRole('heading', {
-      name: /every layer does real work/i,
+      name: /your next question, live in seconds/i,
     });
     expect(archHeading).toHaveClass('text-white');
     expect(screen.getByText(/local demo/i)).toBeInTheDocument();

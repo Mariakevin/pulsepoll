@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { preloadRoute } from '../utils/preloadRoutes';
-import { ArrowRight, BarChart3, Link2, Radio, RotateCcw, ShieldCheck } from 'lucide-react';
+import { ArrowRight, BarChart3, Link2, Radio, RotateCcw } from 'lucide-react';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -280,29 +280,39 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* Architecture highlight */}
+      {/* Closing CTA (stack strip kept slim for technical reviewers) */}
       <section className="mt-10 overflow-hidden rounded-xl border border-[#171717] bg-[#171717] p-6 text-white sm:p-8">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
           <div className="max-w-xl">
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
-              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-              Built for real concurrency
-            </div>
-            <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white">
-              Every layer does real work.
+            <h2 className="font-display text-2xl font-bold tracking-tight text-white">
+              Your next question, live in seconds.
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-neutral-300">
-              MongoDB enforces durable unique votes per voter identity, Redis
-              handles atomic Lua counts, duplicate fast-paths, rate limits, and
-              Pub/Sub fan-out, and Go&apos;s Gin server validates every request.
+              Create a poll, share the link or QR code, and watch every vote
+              land. No app to install and no account needed for your audience.
             </p>
+            <Link
+              onMouseEnter={() => {
+                preloadRoute('newPoll');
+                preloadRoute('signup');
+              }}
+              onFocus={() => {
+                preloadRoute('newPoll');
+                preloadRoute('signup');
+              }}
+              to={user ? '/polls/new' : '/signup'}
+              className="btn-press mt-5 inline-flex items-center gap-2 rounded-md bg-accent px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#b42318] focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#171717]"
+            >
+              {user ? 'Create a live poll' : 'Start free — create a poll'}
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
           </div>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-2">
+          <div className="grid shrink-0 grid-cols-2 gap-2.5">
             {['React + Vite', 'Go + Gin', 'MongoDB', 'Redis Pub/Sub'].map(
               (item) => (
                 <div
                   key={item}
-                  className="rounded-md border border-white/10 bg-white/5 px-4 py-2.5 text-center font-mono text-xs font-medium text-slate-100"
+                  className="rounded-md border border-white/10 bg-white/5 px-4 py-2.5 text-center text-xs font-medium text-neutral-200"
                 >
                   {item}
                 </div>
