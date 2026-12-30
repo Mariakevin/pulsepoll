@@ -6,7 +6,9 @@ import {
   Copy,
   EyeOff,
   Lock,
+  Pause,
   Pencil,
+  Play,
   QrCode,
   RotateCcw,
   Share2,
@@ -20,7 +22,6 @@ import { Layout } from '../components/Layout';
 import { PollStatusBadge } from '../components/PollStatusBadge';
 import { ResultBars } from '../components/ResultBars';
 import { ShareModal } from '../components/ShareModal';
-import { Spinner } from '../components/Spinner';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { usePollEvents } from '../hooks/usePollEvents';
 import type { Poll, RealtimeEvent } from '../types/api';
@@ -56,6 +57,9 @@ export function PollPage() {
   const [announcement, setAnnouncement] = useState('');
 
   const [shareOpen, setShareOpen] = useState(false);
+  const [livePaused, setLivePaused] = useState(false);
+  const lastAnnounceRef = useRef(0);
+  const pendingVotesRef = useRef(0);
   const [copiedInline, setCopiedInline] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [ownerBusy, setOwnerBusy] = useState(false);
@@ -223,11 +227,25 @@ export function PollPage() {
       }
 
       if (event.type === 'vote_updated') {
-        setAnnouncement(
-          event.results_hidden
-            ? 'A new vote was received.'
-            : `New vote received. Total votes: ${event.total_votes}.`,
-        );
+        // Throttle live-region announcements: during a vote surge, summarize
+        // periodically instead of announcing every single vote.
+        const nowMs = Date.now();
+        if (nowMs - lastAnnounceRef.current >= 8000) {
+          const pending = pendingVotesRef.current;
+          pendingVotesRef.current = 0;
+          lastAnnounceRef.current = nowMs;
+          setAnnouncement(
+            event.results_hidden
+              ? pending > 0
+                ? `${pending + 1} new votes received.`
+                : 'A new vote was received.'
+              : pending > 0
+                ? `${pending + 1} new votes received. Total votes: ${event.total_votes}.`
+                : `New vote received. Total votes: ${event.total_votes}.`,
+          );
+        } else {
+          pendingVotesRef.current += 1;
+        }
         if (event.last_option_id) {
           setFlashOptionId(event.last_option_id);
           if (flashTimerRef.current !== null) {
@@ -247,7 +265,7 @@ export function PollPage() {
 
   const connectionState = usePollEvents({
     pollId: id,
-    enabled: Boolean(poll && !deletedLive && !notFound),
+    enabled: Boolean(poll && !deletedLive && !notFound && !livePaused),
     onEvent: handleRealtimeEvent,
     onResync: fetchPollState,
   });
@@ -332,8 +350,20 @@ export function PollPage() {
   if (loading) {
     return (
       <Layout narrow>
-        <div className="py-24">
-          <Spinner label="Loading live poll..." />
+        <div aria-busy="true">
+          <span role="status" className="sr-only">
+            Loading live poll…
+          </span>
+          <div aria-hidden="true" className="rounded-xl border border-[#D8D5C9] bg-white p-6 shadow-soft sm:p-8">
+            <div className="h-3 w-24 animate-pulse rounded bg-[#E3E1D5]" />
+            <div className="mt-4 h-8 w-3/4 animate-pulse rounded bg-[#E3E1D5]" />
+            <div className="mt-6 space-y-2.5">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="h-14 animate-pulse rounded-lg bg-[#E3E1D5]" />
+              ))}
+            </div>
+            <div className="mt-6 h-12 animate-pulse rounded-lg bg-[#E3E1D5]" />
+          </div>
         </div>
       </Layout>
     );
@@ -444,6 +474,19 @@ export function PollPage() {
               {countdown}
             </span>
           ) : null}
+          <button
+            type="button"
+            onClick={() => setLivePaused((v) => !v)}
+            aria-pressed={livePaused}
+            className="inline-flex min-h-11 items-center gap-1 rounded-full border border-[#D8D5C9] bg-white px-2.5 py-1 text-xs font-medium text-[#44403C] transition hover:border-[#171717] hover:text-[#171717] sm:min-h-0"
+          >
+            {livePaused ? (
+              <Play className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            {livePaused ? 'Resume live' : 'Pause live'}
+          </button>
         </div>
 
         {poll.is_owner ? (
@@ -505,7 +548,7 @@ export function PollPage() {
 
       {/* Main poll card */}
       <article className="mt-5 rounded-xl border border-[#D8D5C9] bg-white p-6 shadow-lift sm:p-8">
-        <h1 className="font-display text-2xl font-extrabold leading-tight tracking-tight text-[#171717] sm:text-3xl">
+        <h1 className="font-display text-2xl font-extrabold leading-tight tracking-tight text-balance text-[#171717] sm:text-3xl">
           {poll.question}
         </h1>
 
@@ -543,10 +586,10 @@ export function PollPage() {
         {/* Voting form */}
         {canVote ? (
           <section className="mt-7" aria-label="Cast your vote">
-            <div
-              role="radiogroup"
+            <fieldset
+              disabled={submittingVote}
               aria-label={poll.question}
-              className="space-y-2.5"
+              className="m-0 min-w-0 space-y-2.5 border-0 p-0"
             >
               {poll.options.map((opt) => {
                 const selected = selectedOption === opt.id;
@@ -576,7 +619,7 @@ export function PollPage() {
                   </label>
                 );
               })}
-            </div>
+            </fieldset>
 
             {voteError ? (
               <p
@@ -591,7 +634,7 @@ export function PollPage() {
               type="button"
               onClick={handleVote}
               disabled={!selectedOption || submittingVote}
-              className="mt-5 w-full rounded-md bg-[#171717] px-5 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#2A2A2A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D92B1F] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 disabled:shadow-none"
+              className="mt-5 w-full rounded-md bg-[#171717] px-5 py-3.5 max-sm:sticky max-sm:bottom-3 max-sm:z-10 max-sm:shadow-soft text-sm font-semibold text-white shadow-sm transition hover:bg-[#2A2A2A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D92B1F] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 disabled:shadow-none"
             >
               {submittingVote ? 'Submitting vote...' : 'Submit vote'}
             </button>

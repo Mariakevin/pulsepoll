@@ -71,7 +71,7 @@ export function LandingPage() {
             Real-time results with zero page refresh
           </div>
 
-          <h1 className="mt-5 font-display text-4xl font-extrabold leading-[1.08] tracking-tight text-[#171717] sm:text-5xl lg:text-6xl">
+          <h1 className="mt-5 font-display text-4xl font-extrabold leading-[1.08] tracking-tight text-balance text-[#171717] sm:text-5xl lg:text-6xl">
             Ask the room.
             <br />
             Watch the answer{' '}

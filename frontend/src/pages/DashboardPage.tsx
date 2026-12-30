@@ -20,7 +20,6 @@ import { EmptyState } from '../components/EmptyState';
 import { Layout } from '../components/Layout';
 import { PollStatusBadge } from '../components/PollStatusBadge';
 import { ShareModal } from '../components/ShareModal';
-import { Spinner } from '../components/Spinner';
 import { useAuth } from '../context/AuthContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import type { PollStatus, PollSummary } from '../types/api';
@@ -246,7 +245,7 @@ export function DashboardPage() {
           <button
             type="button"
             onClick={() => void loadPolls(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-red-700 shadow-soft transition hover:bg-red-100"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs min-h-11 sm:min-h-0 font-semibold text-red-700 shadow-soft transition hover:bg-red-100"
           >
             Retry
           </button>
@@ -263,7 +262,7 @@ export function DashboardPage() {
               type="button"
               aria-pressed={active}
               onClick={() => setFilter(tab)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize transition ${
+              className={`rounded-lg px-3 py-1.5 text-xs min-h-11 sm:min-h-0 font-semibold capitalize transition ${
                 active
                   ? 'bg-[#171717] text-white'
                   : 'text-[#44403C] hover:bg-black/5 hover:text-[#171717]'
@@ -278,8 +277,19 @@ export function DashboardPage() {
       {/* Content */}
       <div className="mt-5">
         {loading ? (
-          <div className="py-16">
-            <Spinner label="Loading your polls..." />
+          <div aria-busy="true">
+            <span role="status" className="sr-only">
+              Loading your polls…
+            </span>
+            <div aria-hidden="true" className="grid gap-4 md:grid-cols-2">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="rounded-lg border border-[#D8D5C9] bg-white p-5 shadow-soft">
+                  <div className="h-3 w-20 animate-pulse rounded bg-[#E3E1D5]" />
+                  <div className="mt-3 h-6 w-2/3 animate-pulse rounded bg-[#E3E1D5]" />
+                  <div className="mt-5 h-9 w-40 animate-pulse rounded-lg bg-[#E3E1D5]" />
+                </div>
+              ))}
+            </div>
           </div>
         ) : loadFailed && polls.length === 0 ? null : polls.length === 0 ? (
           <EmptyState
@@ -348,7 +358,7 @@ export function DashboardPage() {
                   <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[#D8D5C9] pt-4">
                     <Link
                       to={`/polls/${poll.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#171717] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#2A2A2A]"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#171717] px-3 py-1.5 text-xs min-h-11 sm:min-h-0 font-semibold text-white transition hover:bg-[#2A2A2A]"
                     >
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                       Open live
@@ -358,7 +368,7 @@ export function DashboardPage() {
                       <button
                         type="button"
                         onClick={() => setShareTarget(poll)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#D8D5C9] bg-white px-3 py-1.5 text-xs font-semibold text-[#171717] transition hover:bg-[#EEEEE9]"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#D8D5C9] bg-white px-3 py-1.5 text-xs min-h-11 sm:min-h-0 font-semibold text-[#171717] transition hover:bg-[#EEEEE9]"
                       >
                         <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
                         Share
