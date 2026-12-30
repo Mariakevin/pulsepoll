@@ -31,17 +31,17 @@ export function CreatePollPage() {
       <button
         type="button"
         onClick={() => navigate('/dashboard')}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-[#5A6270] transition hover:text-[#14181F]"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-[#475569] transition hover:text-[#312E81]"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         Back to dashboard
       </button>
 
       <div className="mt-4">
-        <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#14181F]">
+        <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#312E81]">
           Create a live poll
         </h1>
-        <p className="mt-1.5 text-sm text-[#5A6270]">
+        <p className="mt-1.5 text-sm text-[#475569]">
           You&apos;ll get a shareable link and QR code as soon as you publish.
         </p>
       </div>

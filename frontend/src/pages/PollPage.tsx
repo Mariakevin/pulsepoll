@@ -309,16 +309,16 @@ export function PollPage() {
   if (deletedLive) {
     return (
       <Layout narrow>
-        <div className="rounded-2xl border border-[#E6E2DA] bg-white p-8 text-center shadow-xs">
-          <h1 className="font-display text-2xl font-bold text-[#14181F]">
+        <div className="rounded-2xl border border-[#E0E7FF] bg-white p-8 text-center shadow-soft">
+          <h1 className="font-display text-2xl font-bold text-[#312E81]">
             This poll was removed
           </h1>
-          <p className="mt-2 text-sm text-[#5A6270]">
+          <p className="mt-2 text-sm text-[#475569]">
             The poll owner deleted this poll while you were viewing it.
           </p>
           <Link
             to="/"
-            className="mt-6 inline-flex rounded-xl bg-[#14181F] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#272F3C]"
+            className="mt-6 inline-flex rounded-xl bg-[#312E81] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#3730A3]"
           >
             Back to PulsePoll
           </Link>
@@ -330,20 +330,20 @@ export function PollPage() {
   if (notFound || !poll) {
     return (
       <Layout narrow>
-        <div className="rounded-2xl border border-[#E6E2DA] bg-white p-8 text-center shadow-xs">
-          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[#8A92A0]">
+        <div className="rounded-2xl border border-[#E0E7FF] bg-white p-8 text-center shadow-soft">
+          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[#64748B]">
             404 · Not found
           </p>
-          <h1 className="mt-2 font-display text-2xl font-bold text-[#14181F]">
+          <h1 className="mt-2 font-display text-2xl font-bold text-[#312E81]">
             We couldn&apos;t find this poll
           </h1>
-          <p className="mt-2 text-sm text-[#5A6270]">
+          <p className="mt-2 text-sm text-[#475569]">
             {error ||
               'The link may be incorrect, expired, or the poll may still be a private draft.'}
           </p>
           <Link
             to="/"
-            className="mt-6 inline-flex rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+            className="mt-6 inline-flex rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
           >
             Go home
           </Link>
@@ -372,7 +372,7 @@ export function PollPage() {
           <PollStatusBadge status={poll.status} />
           <ConnectionBadge state={connectionState} />
           {countdown ? (
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#E6E2DA] bg-white px-2.5 py-0.5 text-xs font-medium text-[#5A6270]">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#E0E7FF] bg-white px-2.5 py-0.5 text-xs font-medium text-[#475569]">
               <Clock className="h-3 w-3" aria-hidden="true" />
               {countdown}
             </span>
@@ -384,14 +384,14 @@ export function PollPage() {
             <button
               type="button"
               onClick={() => setShareOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-700"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700"
             >
               <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
               Share
             </button>
             <Link
               to={`/polls/${poll.id}/edit`}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 text-xs font-medium text-[#5A6270] transition hover:bg-[#F8F7F4] hover:text-[#14181F]"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#E0E7FF] bg-white px-2.5 py-1.5 text-xs font-medium text-[#475569] transition hover:bg-[#F5F3FF] hover:text-[#312E81]"
             >
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
               Edit
@@ -400,7 +400,7 @@ export function PollPage() {
               type="button"
               disabled={ownerBusy}
               onClick={handleOwnerToggleClose}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 text-xs font-medium text-[#5A6270] transition hover:bg-[#F8F7F4] hover:text-[#14181F] disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#E0E7FF] bg-white px-2.5 py-1.5 text-xs font-medium text-[#475569] transition hover:bg-[#F5F3FF] hover:text-[#312E81] disabled:opacity-50"
             >
               {poll.status === 'open' ? (
                 <>
@@ -419,7 +419,7 @@ export function PollPage() {
               disabled={ownerBusy}
               onClick={() => setDeleteOpen(true)}
               aria-label="Delete poll"
-              className="rounded-lg border border-[#E6E2DA] bg-white p-1.5 text-[#8A92A0] transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+              className="rounded-lg border border-[#E0E7FF] bg-white p-1.5 text-[#64748B] transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -437,13 +437,13 @@ export function PollPage() {
       ) : null}
 
       {/* Main poll card */}
-      <article className="mt-5 rounded-3xl border border-[#E6E2DA] bg-white p-6 shadow-sm sm:p-8">
-        <h1 className="font-display text-2xl font-extrabold leading-tight tracking-tight text-[#14181F] sm:text-3xl">
+      <article className="mt-5 rounded-3xl border border-[#E0E7FF] bg-white p-6 shadow-lift sm:p-8">
+        <h1 className="font-display text-2xl font-extrabold leading-tight tracking-tight text-[#312E81] sm:text-3xl">
           {poll.question}
         </h1>
 
         {poll.description ? (
-          <p className="mt-3 text-base leading-relaxed text-[#5A6270]">
+          <p className="mt-3 text-base leading-relaxed text-[#475569]">
             {poll.description}
           </p>
         ) : null}
@@ -491,10 +491,10 @@ export function PollPage() {
                 return (
                   <label
                     key={opt.id}
-                    className={`flex cursor-pointer items-center gap-3.5 rounded-2xl border px-4 py-3.5 transition ${
+                    className={`flex cursor-pointer items-center gap-3.5 rounded-2xl border px-4 py-3.5 transition focus-within:ring-2 focus-within:ring-indigo-500 focus-within:ring-offset-1 ${
                       selected
-                        ? 'border-blue-600 bg-blue-50/50 ring-2 ring-blue-100'
-                        : 'border-[#E6E2DA] bg-[#F8F7F4]/50 hover:border-[#C9C2B6] hover:bg-white'
+                        ? 'border-indigo-600 bg-indigo-50/50 ring-2 ring-indigo-100'
+                        : 'border-[#E0E7FF] bg-[#F5F3FF]/50 hover:border-[#C7D2FE] hover:bg-white'
                     }`}
                   >
                     <input
@@ -506,9 +506,9 @@ export function PollPage() {
                         setSelectedOption(opt.id);
                         setVoteError(null);
                       }}
-                      className="h-4 w-4 shrink-0 accent-blue-600"
+                      className="h-4 w-4 shrink-0 accent-indigo-600"
                     />
-                    <span className="text-sm font-semibold text-[#14181F] sm:text-base">
+                    <span className="text-sm font-semibold text-[#312E81] sm:text-base">
                       {opt.text}
                     </span>
                   </label>
@@ -529,7 +529,7 @@ export function PollPage() {
               type="button"
               onClick={handleVote}
               disabled={!selectedOption || submittingVote}
-              className="mt-5 w-full rounded-xl bg-blue-600 px-5 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 disabled:shadow-none"
+              className="mt-5 w-full rounded-xl bg-indigo-600 px-5 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 disabled:shadow-none"
             >
               {submittingVote ? 'Submitting vote...' : 'Submit vote'}
             </button>
@@ -537,19 +537,19 @@ export function PollPage() {
         ) : null}
 
         {/* Results section */}
-        <section className="mt-8 border-t border-[#F0EDE7] pt-6">
+        <section className="mt-8 border-t border-[#E0E7FF] pt-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-sm font-bold uppercase tracking-wider text-[#6B7280]">
+            <h2 className="font-display text-sm font-bold uppercase tracking-wider text-[#64748B]">
               {poll.status === 'closed' ? 'Final results' : 'Live results'}
             </h2>
-            <div className="flex items-center gap-3 font-mono text-xs tabular-nums text-[#5A6270]">
+            <div className="flex items-center gap-3 font-mono text-xs tabular-nums text-[#475569]">
               {!poll.results_hidden ? (
-                <span className="font-semibold text-[#14181F]">
+                <span className="font-semibold text-[#312E81]">
                   {formatVoteCount(poll.total_votes)}
                 </span>
               ) : null}
               {lastUpdatedAt ? (
-                <span className="text-[#8A92A0]">
+                <span className="text-[#64748B]">
                   Updated {formatRelativeTime(lastUpdatedAt)}
                 </span>
               ) : null}
@@ -565,20 +565,20 @@ export function PollPage() {
                 flashOptionId={flashOptionId}
               />
               {poll.total_votes === 0 && poll.status === 'open' ? (
-                <p className="mt-3 text-center text-xs text-[#8A92A0]">
+                <p className="mt-3 text-center text-xs text-[#64748B]">
                   Waiting for the first vote — bars will animate here live.
                 </p>
               ) : null}
             </>
           ) : (
-            <div className="flex flex-col items-center rounded-2xl border border-dashed border-[#D6D0C5] bg-[#F8F7F4]/70 px-6 py-8 text-center">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-amber-600 shadow-xs">
+            <div className="flex flex-col items-center rounded-2xl border border-dashed border-[#C7D2FE] bg-[#F5F3FF]/70 px-6 py-8 text-center">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-amber-600 shadow-soft">
                 <EyeOff className="h-5 w-5" aria-hidden="true" />
               </div>
-              <p className="mt-3 font-display text-sm font-bold text-[#14181F]">
+              <p className="mt-3 font-display text-sm font-bold text-[#312E81]">
                 Results unlock after you vote
               </p>
-              <p className="mt-1 text-xs text-[#5A6270]">
+              <p className="mt-1 text-xs text-[#475569]">
                 The poll creator hid live breakdowns so early votes don&apos;t
                 bias the room.
               </p>
@@ -589,12 +589,12 @@ export function PollPage() {
 
       {/* Compact Share Strip */}
       {poll.status !== 'draft' ? (
-        <section className="mt-5 flex flex-col gap-3 rounded-2xl border border-[#E6E2DA] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+        <section className="mt-5 flex flex-col gap-3 rounded-2xl border border-[#E0E7FF] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8A92A0]">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
               Share this poll
             </p>
-            <p className="truncate font-mono text-xs text-[#14181F]">
+            <p className="truncate font-mono text-xs text-[#312E81]">
               {shareUrl}
             </p>
           </div>
@@ -605,7 +605,7 @@ export function PollPage() {
               className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-white transition ${
                 copiedInline
                   ? 'bg-emerald-600'
-                  : 'bg-[#14181F] hover:bg-[#272F3C]'
+                  : 'bg-[#312E81] hover:bg-[#3730A3]'
               }`}
             >
               {copiedInline ? (
@@ -624,7 +624,7 @@ export function PollPage() {
               type="button"
               onClick={() => setShareOpen(true)}
               aria-label="Show QR code"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6E2DA] bg-white px-3 py-2 text-xs font-semibold text-[#14181F] transition hover:bg-[#F8F7F4]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E0E7FF] bg-white px-3 py-2 text-xs font-semibold text-[#312E81] transition hover:bg-[#F5F3FF]"
             >
               <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
               QR

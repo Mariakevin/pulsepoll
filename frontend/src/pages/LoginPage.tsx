@@ -53,10 +53,16 @@ export function LoginPage() {
     <Layout narrow>
       <div className="mx-auto max-w-md py-6">
         <div className="text-center">
-          <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#14181F]">
+          <div aria-hidden="true" className="mb-5 flex justify-center">
+            <span className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lift">
+              <span className="h-3 w-3 rounded-full bg-white" />
+              <span className="absolute h-3 w-3 animate-ping rounded-full bg-white opacity-60" />
+            </span>
+          </div>
+          <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#312E81]">
             Welcome back
           </h1>
-          <p className="mt-2 text-sm text-[#5A6270]">
+          <p className="mt-2 text-sm text-[#475569]">
             Log in to create polls and monitor live results.
           </p>
         </div>
@@ -64,7 +70,7 @@ export function LoginPage() {
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="mt-8 space-y-5 rounded-2xl border border-[#E6E2DA] bg-white p-6 shadow-xs sm:p-8"
+          className="mt-8 space-y-5 rounded-2xl border border-[#E0E7FF] bg-white p-6 shadow-lift sm:p-8"
         >
           {error ? (
             <div
@@ -78,7 +84,7 @@ export function LoginPage() {
           <div>
             <label
               htmlFor="login-email"
-              className="text-sm font-semibold text-[#14181F]"
+              className="text-sm font-semibold text-[#312E81]"
             >
               Email
             </label>
@@ -89,7 +95,7 @@ export function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="mt-1.5 w-full rounded-xl border border-[#E6E2DA] bg-[#F8F7F4]/60 px-3.5 py-2.5 text-sm text-[#14181F] placeholder-[#9CA3AF] focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+              className="mt-1.5 w-full rounded-xl border border-[#E0E7FF] bg-[#EEF2FF] px-3.5 py-2.5 text-sm text-[#312E81] placeholder-[#94A3B8] focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
             />
             {fields.email ? (
               <p className="mt-1 text-xs font-medium text-red-600">
@@ -101,7 +107,7 @@ export function LoginPage() {
           <div>
             <label
               htmlFor="login-password"
-              className="text-sm font-semibold text-[#14181F]"
+              className="text-sm font-semibold text-[#312E81]"
             >
               Password
             </label>
@@ -113,13 +119,13 @@ export function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter your password"
-                className="w-full rounded-xl border border-[#E6E2DA] bg-[#F8F7F4]/60 px-3.5 py-2.5 pr-10 text-sm text-[#14181F] placeholder-[#9CA3AF] focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+                className="w-full rounded-xl border border-[#E0E7FF] bg-[#EEF2FF] px-3.5 py-2.5 pr-10 text-sm text-[#312E81] placeholder-[#94A3B8] focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
               />
               <button
                 type="button"
                 onClick={() => setShowPw((v) => !v)}
                 aria-label={showPw ? 'Hide password' : 'Show password'}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#8A92A0] hover:text-[#14181F]"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#64748B] hover:text-[#312E81]"
               >
                 {showPw ? (
                   <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -138,16 +144,16 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:opacity-60"
+            className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 disabled:opacity-60"
           >
             {submitting ? 'Logging in...' : 'Log in'}
           </button>
 
-          <p className="text-center text-sm text-[#5A6270]">
+          <p className="text-center text-sm text-[#475569]">
             Don&apos;t have an account?{' '}
             <Link
               to="/signup"
-              className="font-semibold text-blue-700 hover:text-blue-800"
+              className="font-semibold text-indigo-700 hover:text-indigo-800"
             >
               Sign up
             </Link>

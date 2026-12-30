@@ -27,19 +27,19 @@ export function ResultBars({
           <div
             key={opt.id}
             role="listitem"
-            className={`relative overflow-hidden rounded-xl border bg-white p-3.5 transition-colors ${
+            className={`relative overflow-hidden rounded-xl border bg-white p-3.5 shadow-soft transition-colors ${
               isVoted
-                ? 'border-blue-300 ring-1 ring-blue-100'
+                ? 'border-indigo-300 ring-1 ring-indigo-100'
                 : isLeader
                   ? 'border-emerald-200'
-                  : 'border-[#E6E2DA]'
+                  : 'border-[#E0E7FF]'
             } ${isFlashing ? 'vote-flash' : ''}`}
           >
             {/* Background progress bar */}
             <div
               className={`pointer-events-none absolute inset-y-0 left-0 transition-[width] duration-500 ease-out ${
                 isVoted
-                  ? 'bg-blue-500/12'
+                  ? 'bg-indigo-500/12'
                   : isLeader
                     ? 'bg-emerald-500/12'
                     : 'bg-slate-900/[0.045]'
@@ -52,17 +52,17 @@ export function ResultBars({
               <div className="flex min-w-0 items-center gap-2">
                 {isVoted ? (
                   <span
-                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white"
+                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white"
                     title="Your vote"
                   >
                     <Check className="h-3 w-3 stroke-[3]" aria-hidden="true" />
                   </span>
                 ) : null}
-                <span className="break-words text-sm font-semibold text-[#14181F]">
+                <span className="break-words text-sm font-semibold text-[#312E81]">
                   {opt.text}
                 </span>
                 {isVoted ? (
-                  <span className="hidden shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 sm:inline-flex">
+                  <span className="hidden shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 sm:inline-flex">
                     Your vote
                   </span>
                 ) : null}
@@ -74,16 +74,16 @@ export function ResultBars({
               </div>
 
               <div className="flex shrink-0 items-baseline gap-2.5 font-mono tabular-nums">
-                <span className="text-xs text-[#6B7280]">
+                <span className="text-xs text-[#64748B]">
                   {formatVoteCount(opt.count)}
                 </span>
                 <span
                   className={`w-11 text-right text-sm font-semibold ${
                     isVoted
-                      ? 'text-blue-700'
+                      ? 'text-indigo-700'
                       : isLeader
                         ? 'text-emerald-700'
-                        : 'text-[#14181F]'
+                        : 'text-[#312E81]'
                   }`}
                 >
                   {pct}%
@@ -91,14 +91,21 @@ export function ResultBars({
               </div>
             </div>
 
-            {/* Thin crisp accent track along the bottom edge */}
-            <div className="relative mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#F1EFE9]">
+            {/* Thin crisp accent track along the bottom edge (accessible progressbar) */}
+            <div
+              className="relative mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#EEF2FF]"
+              role="progressbar"
+              aria-valuenow={pct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`${opt.text}: ${pct} percent`}
+            >
               <div
                 className={`h-full rounded-full transition-[width] duration-500 ease-out ${
                   isVoted
-                    ? 'bg-blue-600'
+                    ? 'bg-gradient-to-r from-indigo-600 to-violet-500'
                     : isLeader
-                      ? 'bg-emerald-500'
+                      ? 'bg-gradient-to-r from-emerald-600 to-emerald-400'
                       : 'bg-slate-400'
                 }`}
                 style={{ width: `${pct}%` }}

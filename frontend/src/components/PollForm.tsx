@@ -105,7 +105,7 @@ export function PollForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-6 rounded-2xl border border-[#E6E2DA] bg-white p-6 shadow-xs sm:p-8"
+      className="space-y-6 rounded-2xl border border-[#E0E7FF] bg-white p-6 shadow-lift sm:p-8"
       noValidate
     >
       {formError ? (
@@ -122,11 +122,11 @@ export function PollForm({
         <div className="flex items-center justify-between">
           <label
             htmlFor="poll-question"
-            className="text-sm font-semibold text-[#14181F]"
+            className="text-sm font-semibold text-[#312E81]"
           >
             Question <span className="text-red-500">*</span>
           </label>
-          <span className="font-mono text-xs text-[#8A92A0]">
+          <span className="font-mono text-xs text-[#64748B]">
             {question.trim().length}/200
           </span>
         </div>
@@ -142,10 +142,10 @@ export function PollForm({
           }}
           maxLength={200}
           placeholder="Which feature should we ship next?"
-          className={`mt-1.5 w-full rounded-xl border bg-[#F8F7F4]/60 px-4 py-3 text-base text-[#14181F] placeholder-[#9CA3AF] transition focus:bg-white focus:outline-none focus:ring-2 ${
+          className={`mt-1.5 w-full rounded-xl border bg-[#EEF2FF] px-4 py-3 text-base text-[#312E81] placeholder-[#94A3B8] transition focus:bg-white focus:outline-none focus:ring-2 ${
             fieldErrors.question
               ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
-              : 'border-[#E6E2DA] focus:border-blue-600 focus:ring-blue-100'
+              : 'border-[#E0E7FF] focus:border-indigo-600 focus:ring-indigo-100'
           }`}
         />
         {fieldErrors.question ? (
@@ -160,12 +160,12 @@ export function PollForm({
         <div className="flex items-center justify-between">
           <label
             htmlFor="poll-description"
-            className="text-sm font-semibold text-[#14181F]"
+            className="text-sm font-semibold text-[#312E81]"
           >
             Description{' '}
-            <span className="font-normal text-[#8A92A0]">(optional)</span>
+            <span className="font-normal text-[#64748B]">(optional)</span>
           </label>
-          <span className="font-mono text-xs text-[#8A92A0]">
+          <span className="font-mono text-xs text-[#64748B]">
             {description.trim().length}/600
           </span>
         </div>
@@ -176,7 +176,7 @@ export function PollForm({
           onChange={(e) => setDescription(e.target.value)}
           maxLength={600}
           placeholder="Add brief context for voters..."
-          className="mt-1.5 w-full resize-none rounded-xl border border-[#E6E2DA] bg-[#F8F7F4]/60 px-4 py-2.5 text-sm text-[#14181F] placeholder-[#9CA3AF] transition focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+          className="mt-1.5 w-full resize-none rounded-xl border border-[#E0E7FF] bg-[#EEF2FF] px-4 py-2.5 text-sm text-[#312E81] placeholder-[#94A3B8] transition focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
         />
         {fieldErrors.description ? (
           <p className="mt-1.5 text-xs font-medium text-red-600">
@@ -188,9 +188,9 @@ export function PollForm({
       {/* Options */}
       <div>
         <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold text-[#14181F]">
+          <span className="text-sm font-semibold text-[#312E81]">
             Options <span className="text-red-500">*</span>{' '}
-            <span className="font-normal text-[#8A92A0]">(2 to 6)</span>
+            <span className="font-normal text-[#64748B]">(2 to 6)</span>
           </span>
           {optionsLocked ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800">
@@ -203,7 +203,7 @@ export function PollForm({
         <div className="mt-2 space-y-2.5">
           {options.map((opt, idx) => (
             <div key={idx} className="flex items-center gap-2">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F3F1EC] font-mono text-xs font-semibold text-[#5A6270]">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EEF2FF] font-mono text-xs font-semibold text-[#475569]">
                 {idx + 1}
               </span>
               <input
@@ -214,14 +214,14 @@ export function PollForm({
                 maxLength={100}
                 placeholder={`Option ${idx + 1}`}
                 aria-label={`Option ${idx + 1}`}
-                className="min-w-0 flex-1 rounded-xl border border-[#E6E2DA] bg-[#F8F7F4]/60 px-3.5 py-2.5 text-sm text-[#14181F] placeholder-[#9CA3AF] transition focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-65"
+                className="min-w-0 flex-1 rounded-xl border border-[#E0E7FF] bg-[#EEF2FF] px-3.5 py-2.5 text-sm text-[#312E81] placeholder-[#94A3B8] transition focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100 disabled:cursor-not-allowed disabled:opacity-65"
               />
               {!optionsLocked && options.length > 2 ? (
                 <button
                   type="button"
                   onClick={() => removeOption(idx)}
                   aria-label={`Remove option ${idx + 1}`}
-                  className="rounded-lg p-2 text-[#8A92A0] transition hover:bg-red-50 hover:text-red-600"
+                  className="rounded-lg p-2 text-[#64748B] transition hover:bg-red-50 hover:text-red-600"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -240,7 +240,7 @@ export function PollForm({
           <button
             type="button"
             onClick={addOption}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-dashed border-[#CFC8BC] px-3.5 py-2 text-xs font-semibold text-[#5A6270] transition hover:border-blue-500 hover:bg-blue-50/40 hover:text-blue-700"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-dashed border-[#C7D2FE] px-3.5 py-2 text-xs font-semibold text-[#475569] transition hover:border-indigo-500 hover:bg-indigo-50/40 hover:text-indigo-700"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             Add option ({options.length}/6)
@@ -249,14 +249,14 @@ export function PollForm({
       </div>
 
       {/* Closing date + Visibility */}
-      <div className="grid gap-4 border-t border-[#F0EDE7] pt-5 sm:grid-cols-2">
+      <div className="grid gap-4 border-t border-[#E0E7FF] pt-5 sm:grid-cols-2">
         <div>
           <label
             htmlFor="poll-expires"
-            className="text-sm font-semibold text-[#14181F]"
+            className="text-sm font-semibold text-[#312E81]"
           >
             Closing date{' '}
-            <span className="font-normal text-[#8A92A0]">(optional)</span>
+            <span className="font-normal text-[#64748B]">(optional)</span>
           </label>
           <input
             id="poll-expires"
@@ -268,13 +268,13 @@ export function PollForm({
                 setFieldErrors((prev) => ({ ...prev, expires_at: '' }));
               }
             }}
-            className="mt-1.5 w-full rounded-xl border border-[#E6E2DA] bg-[#F8F7F4]/60 px-3.5 py-2.5 text-sm text-[#14181F] transition focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+            className="mt-1.5 w-full rounded-xl border border-[#E0E7FF] bg-[#EEF2FF] px-3.5 py-2.5 text-sm text-[#312E81] transition focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
           />
           {expiresAtLocal ? (
             <button
               type="button"
               onClick={() => setExpiresAtLocal('')}
-              className="mt-1 text-xs font-medium text-[#6B7280] hover:text-[#14181F]"
+              className="mt-1 text-xs font-medium text-[#64748B] hover:text-[#312E81]"
             >
               Clear closing date
             </button>
@@ -287,16 +287,16 @@ export function PollForm({
         </div>
 
         <div>
-          <span className="text-sm font-semibold text-[#14181F]">
+          <span className="text-sm font-semibold text-[#312E81]">
             Result visibility
           </span>
           <button
             type="button"
             onClick={() => setShowResultsBeforeVote((v) => !v)}
-            className="mt-1.5 flex w-full items-center justify-between rounded-xl border border-[#E6E2DA] bg-[#F8F7F4]/60 px-3.5 py-2.5 text-left transition hover:bg-white"
+            className="mt-1.5 flex w-full items-center justify-between rounded-xl border border-[#E0E7FF] bg-[#EEF2FF] px-3.5 py-2.5 text-left transition hover:bg-white"
             aria-pressed={showResultsBeforeVote}
           >
-            <span className="flex items-center gap-2 text-sm text-[#14181F]">
+            <span className="flex items-center gap-2 text-sm text-[#312E81]">
               {showResultsBeforeVote ? (
                 <Eye className="h-4 w-4 text-emerald-600" aria-hidden="true" />
               ) : (
@@ -308,7 +308,7 @@ export function PollForm({
             </span>
             <span
               className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${
-                showResultsBeforeVote ? 'bg-blue-600' : 'bg-slate-300'
+                showResultsBeforeVote ? 'bg-indigo-600' : 'bg-slate-300'
               }`}
             >
               <span
@@ -324,17 +324,17 @@ export function PollForm({
       {/* Status selection */}
       {mode === 'create' ? (
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-sm font-semibold text-[#14181F]">
+          <span className="text-sm font-semibold text-[#312E81]">
             Initial status:
           </span>
-          <div className="inline-flex rounded-xl border border-[#E6E2DA] bg-[#F8F7F4] p-1">
+          <div className="inline-flex rounded-xl border border-[#E0E7FF] bg-[#F5F3FF] p-1">
             <button
               type="button"
               onClick={() => setStatus('open')}
               className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
                 status === 'open'
-                  ? 'bg-white text-[#14181F] shadow-xs'
-                  : 'text-[#6B7280] hover:text-[#14181F]'
+                  ? 'bg-white text-[#312E81] shadow-soft'
+                  : 'text-[#64748B] hover:text-[#312E81]'
               }`}
             >
               Publish immediately
@@ -344,8 +344,8 @@ export function PollForm({
               onClick={() => setStatus('draft')}
               className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
                 status === 'draft'
-                  ? 'bg-white text-[#14181F] shadow-xs'
-                  : 'text-[#6B7280] hover:text-[#14181F]'
+                  ? 'bg-white text-[#312E81] shadow-soft'
+                  : 'text-[#64748B] hover:text-[#312E81]'
               }`}
             >
               Save as draft
@@ -354,16 +354,16 @@ export function PollForm({
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-sm font-semibold text-[#14181F]">Status:</span>
-          <div className="inline-flex rounded-xl border border-[#E6E2DA] bg-[#F8F7F4] p-1">
+          <span className="text-sm font-semibold text-[#312E81]">Status:</span>
+          <div className="inline-flex rounded-xl border border-[#E0E7FF] bg-[#F5F3FF] p-1">
             {initialValues.status === 'draft' ? (
               <button
                 type="button"
                 onClick={() => setStatus('draft')}
                 className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
                   status === 'draft'
-                    ? 'bg-white text-[#14181F] shadow-xs'
-                    : 'text-[#6B7280] hover:text-[#14181F]'
+                    ? 'bg-white text-[#312E81] shadow-soft'
+                    : 'text-[#64748B] hover:text-[#312E81]'
                 }`}
               >
                 Draft
@@ -374,8 +374,8 @@ export function PollForm({
               onClick={() => setStatus('open')}
               className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
                 status === 'open'
-                  ? 'bg-white text-emerald-700 shadow-xs'
-                  : 'text-[#6B7280] hover:text-[#14181F]'
+                  ? 'bg-white text-emerald-700 shadow-soft'
+                  : 'text-[#64748B] hover:text-[#312E81]'
               }`}
             >
               Open
@@ -385,8 +385,8 @@ export function PollForm({
               onClick={() => setStatus('closed')}
               className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
                 status === 'closed'
-                  ? 'bg-white text-[#14181F] shadow-xs'
-                  : 'text-[#6B7280] hover:text-[#14181F]'
+                  ? 'bg-white text-[#312E81] shadow-soft'
+                  : 'text-[#64748B] hover:text-[#312E81]'
               }`}
             >
               Closed
@@ -396,18 +396,18 @@ export function PollForm({
       )}
 
       {/* Actions */}
-      <div className="flex items-center justify-end gap-3 border-t border-[#F0EDE7] pt-5">
+      <div className="flex items-center justify-end gap-3 border-t border-[#E0E7FF] pt-5">
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-xl border border-[#E6E2DA] bg-white px-4 py-2.5 text-sm font-medium text-[#5A6270] transition hover:bg-[#F8F7F4]"
+          className="rounded-xl border border-[#E0E7FF] bg-white px-4 py-2.5 text-sm font-medium text-[#475569] transition hover:bg-[#F5F3FF]"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={submitting}
-          className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:opacity-60"
+          className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 disabled:opacity-60"
         >
           {submitting ? 'Saving...' : submitLabel}
         </button>

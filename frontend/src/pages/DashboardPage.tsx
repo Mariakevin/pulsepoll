@@ -144,16 +144,16 @@ export function DashboardPage() {
     <Layout>
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="text-sm font-medium text-[#6B7280]">
+          <p className="text-sm font-medium text-[#64748B]">
             {user ? `Hi, ${user.name}` : 'Dashboard'}
           </p>
-          <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight text-[#14181F]">
+          <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight text-[#312E81]">
             Your polls
           </h1>
         </div>
         <Link
           to="/polls/new"
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           Create new poll
@@ -162,27 +162,27 @@ export function DashboardPage() {
 
       {/* Stat strip */}
       <div className="mt-6 grid grid-cols-3 gap-3 sm:gap-4">
-        <div className="rounded-2xl border border-[#E6E2DA] bg-white p-4 sm:p-5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#8A92A0]">
+        <div className="rounded-2xl border border-[#E0E7FF] bg-white p-4 shadow-soft sm:p-5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
             Total polls
           </p>
-          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#14181F]">
+          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#312E81]">
             {stats.total}
           </p>
         </div>
-        <div className="rounded-2xl border border-[#E6E2DA] bg-white p-4 sm:p-5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#8A92A0]">
+        <div className="rounded-2xl border border-[#E0E7FF] bg-white p-4 shadow-soft sm:p-5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
             Open now
           </p>
           <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-600">
             {stats.openCount}
           </p>
         </div>
-        <div className="rounded-2xl border border-[#E6E2DA] bg-white p-4 sm:p-5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#8A92A0]">
+        <div className="rounded-2xl border border-[#E0E7FF] bg-white p-4 shadow-soft sm:p-5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
             Total votes
           </p>
-          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-blue-600">
+          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-indigo-600">
             {stats.totalVotes.toLocaleString()}
           </p>
         </div>
@@ -198,7 +198,7 @@ export function DashboardPage() {
       ) : null}
 
       {/* Filter tabs */}
-      <div className="mt-6 flex flex-wrap items-center gap-2 border-b border-[#E6E2DA] pb-3">
+      <div className="mt-6 flex flex-wrap items-center gap-2 border-b border-[#E0E7FF] pb-3">
         {(['all', 'open', 'draft', 'closed'] as const).map((tab) => {
           const active = filter === tab;
           return (
@@ -208,8 +208,8 @@ export function DashboardPage() {
               onClick={() => setFilter(tab)}
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize transition ${
                 active
-                  ? 'bg-[#14181F] text-white'
-                  : 'text-[#5A6270] hover:bg-black/5 hover:text-[#14181F]'
+                  ? 'bg-[#312E81] text-white'
+                  : 'text-[#475569] hover:bg-black/5 hover:text-[#312E81]'
               }`}
             >
               {tab}
@@ -232,7 +232,7 @@ export function DashboardPage() {
             action={
               <Link
                 to="/polls/new"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 Create your first poll
@@ -252,36 +252,36 @@ export function DashboardPage() {
               return (
                 <article
                   key={poll.id}
-                  className="flex flex-col justify-between rounded-2xl border border-[#E6E2DA] bg-white p-5 transition hover:border-[#D2CCC0] hover:shadow-sm"
+                  className="flex flex-col justify-between rounded-2xl border border-[#E0E7FF] bg-white p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-[#C7D2FE] hover:shadow-lift"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-2">
                         <PollStatusBadge status={poll.status} />
-                        <span className="font-mono text-xs text-[#8A92A0]">
+                        <span className="font-mono text-xs text-[#64748B]">
                           {poll.option_count} options
                         </span>
                       </div>
-                      <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[#14181F]">
+                      <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[#312E81]">
                         {formatVoteCount(poll.total_votes)}
                       </span>
                     </div>
 
                     <Link
                       to={`/polls/${poll.id}`}
-                      className="mt-3 block font-display text-lg font-bold leading-snug text-[#14181F] transition hover:text-blue-700"
+                      className="mt-3 block font-display text-lg font-bold leading-snug text-[#312E81] transition hover:text-indigo-700"
                     >
                       {poll.question}
                     </Link>
 
                     {poll.description ? (
-                      <p className="mt-1 line-clamp-2 text-sm text-[#5A6270]">
+                      <p className="mt-1 line-clamp-2 text-sm text-[#475569]">
                         {poll.description}
                       </p>
                     ) : null}
 
                     {poll.expires_at ? (
-                      <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-[#6B7280]">
+                      <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-[#64748B]">
                         <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                         {poll.status === 'closed' ? 'Closed' : 'Closes'}{' '}
                         {formatDateTime(poll.expires_at)}
@@ -289,10 +289,10 @@ export function DashboardPage() {
                     ) : null}
                   </div>
 
-                  <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[#F0EDE7] pt-4">
+                  <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[#E0E7FF] pt-4">
                     <Link
                       to={`/polls/${poll.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#14181F] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#272F3C]"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#312E81] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#3730A3]"
                     >
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                       Open live
@@ -302,7 +302,7 @@ export function DashboardPage() {
                       <button
                         type="button"
                         onClick={() => setShareTarget(poll)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6E2DA] bg-white px-3 py-1.5 text-xs font-semibold text-[#14181F] transition hover:bg-[#F8F7F4]"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#E0E7FF] bg-white px-3 py-1.5 text-xs font-semibold text-[#312E81] transition hover:bg-[#F5F3FF]"
                       >
                         <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
                         Share
@@ -311,7 +311,7 @@ export function DashboardPage() {
 
                     <Link
                       to={`/polls/${poll.id}/edit`}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 text-xs font-medium text-[#5A6270] transition hover:bg-[#F8F7F4] hover:text-[#14181F]"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#E0E7FF] bg-white px-2.5 py-1.5 text-xs font-medium text-[#475569] transition hover:bg-[#F5F3FF] hover:text-[#312E81]"
                       title="Edit poll"
                     >
                       <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
@@ -323,7 +323,7 @@ export function DashboardPage() {
                         type="button"
                         disabled={busy}
                         onClick={() => handleClosePoll(poll)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 text-xs font-medium text-[#5A6270] transition hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#E0E7FF] bg-white px-2.5 py-1.5 text-xs font-medium text-[#475569] transition hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 disabled:opacity-50"
                       >
                         <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                         Close
@@ -333,7 +333,7 @@ export function DashboardPage() {
                         type="button"
                         disabled={busy}
                         onClick={() => handleReopenPoll(poll)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 text-xs font-medium text-[#5A6270] transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#E0E7FF] bg-white px-2.5 py-1.5 text-xs font-medium text-[#475569] transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50"
                       >
                         <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                         {poll.status === 'draft' ? 'Publish' : 'Reopen'}
@@ -345,7 +345,7 @@ export function DashboardPage() {
                       disabled={busy}
                       onClick={() => setDeleteTarget(poll)}
                       aria-label={`Delete ${poll.question}`}
-                      className="ml-auto rounded-lg p-1.5 text-[#8A92A0] transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                      className="ml-auto rounded-lg p-1.5 text-[#64748B] transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>

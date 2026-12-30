@@ -19,36 +19,39 @@ export function Layout({
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F8F7F4] text-[#14181F]">
-      <header className="sticky top-0 z-30 border-b border-[#E6E2DA] bg-[#F8F7F4]/90 backdrop-blur-md">
+    <div className="relative flex min-h-screen flex-col overflow-x-clip bg-[#F5F3FF] text-[#312E81]">
+      {/* Soft ambient gradient washes */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[420px] bg-gradient-to-b from-indigo-100/70 via-violet-50/40 to-transparent" />
+      <header className="sticky top-0 z-30 border-b border-[#E0E7FF] bg-white/80 shadow-[0_1px_16px_rgba(49,46,129,0.06)] backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link
             to={user ? '/dashboard' : '/'}
-            className="flex items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+            className="flex items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
           >
-            <span className="relative flex h-8 w-8 items-center justify-center rounded-xl bg-[#14181F] text-white shadow-sm">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-              <span className="absolute h-2.5 w-2.5 animate-ping rounded-full bg-emerald-400 opacity-60" />
+            <span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-lift">
+              <span className="h-2.5 w-2.5 rounded-full bg-white" />
+              <span className="absolute h-2.5 w-2.5 animate-ping rounded-full bg-white opacity-60" />
             </span>
-            <span className="font-display text-lg font-extrabold tracking-tight text-[#14181F]">
-              PulsePoll
+            <span className="font-display text-lg font-extrabold tracking-tight">
+              <span className="text-[#312E81]">Pulse</span>
+              <span className="bg-gradient-to-r from-indigo-600 to-violet-500 bg-clip-text text-transparent">Poll</span>
             </span>
           </Link>
 
           <nav className="flex items-center gap-2 sm:gap-3" aria-label="Primary">
             {loading ? (
-              <div className="h-9 w-28 animate-pulse rounded-lg bg-[#E6E2DA]/70" />
+              <div className="h-9 w-28 animate-pulse rounded-lg bg-[#E0E7FF]/70" />
             ) : user ? (
               <>
                 <Link
                   to="/dashboard"
-                  className="hidden rounded-lg px-3 py-2 text-sm font-medium text-[#5A6270] transition hover:bg-black/5 hover:text-[#14181F] sm:inline-flex"
+                  className="hidden rounded-lg px-3 py-2 text-sm font-medium text-[#475569] transition hover:bg-black/5 hover:text-[#312E81] sm:inline-flex"
                 >
                   Dashboard
                 </Link>
                 <Link
                   to="/polls/new"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   <span>New poll</span>
@@ -57,7 +60,7 @@ export function Layout({
                   type="button"
                   onClick={handleLogout}
                   title={`Sign out (${user.email})`}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6E2DA] bg-white px-3 py-2 text-sm font-medium text-[#5A6270] transition hover:border-[#D2CCC0] hover:text-[#14181F] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E0E7FF] bg-white px-3 py-2 text-sm font-medium text-[#475569] transition hover:border-[#C7D2FE] hover:text-[#312E81] focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
                 >
                   <LogOut className="h-4 w-4" aria-hidden="true" />
                   <span className="hidden sm:inline">Log out</span>
@@ -67,13 +70,13 @@ export function Layout({
               <>
                 <Link
                   to="/login"
-                  className="rounded-xl px-3.5 py-2 text-sm font-medium text-[#5A6270] transition hover:bg-black/5 hover:text-[#14181F] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                  className="rounded-xl px-3.5 py-2 text-sm font-medium text-[#475569] transition hover:bg-black/5 hover:text-[#312E81] focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
                 >
                   Log in
                 </Link>
                 <Link
                   to="/signup"
-                  className="inline-flex items-center rounded-xl bg-[#14181F] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#242B36] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#14181F] focus-visible:ring-offset-2"
+                  className="inline-flex items-center rounded-xl bg-[#312E81] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#4338CA] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#312E81] focus-visible:ring-offset-2"
                 >
                   Get started
                 </Link>
@@ -84,17 +87,17 @@ export function Layout({
       </header>
 
       <main
-        className={`mx-auto w-full flex-1 px-4 py-8 sm:px-6 sm:py-10 ${
+        className={`relative z-10 mx-auto w-full flex-1 px-4 py-8 sm:px-6 sm:py-10 ${
           narrow ? 'max-w-3xl' : 'max-w-6xl'
         }`}
       >
         {children}
       </main>
 
-      <footer className="border-t border-[#E6E2DA] bg-[#F8F7F4]">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-5 text-xs text-[#6B7280] sm:flex-row sm:px-6">
+      <footer className="relative z-10 border-t border-[#E0E7FF] bg-white/70 backdrop-blur-sm">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-5 text-xs text-[#64748B] sm:flex-row sm:px-6">
           <p>PulsePoll — Real-time polling powered by React, Go (Gin), MongoDB &amp; Redis.</p>
-          <p className="font-mono text-[11px] uppercase tracking-wider text-[#8A92A0]">
+          <p className="font-mono text-[11px] uppercase tracking-wider text-[#64748B]">
             Live via SSE + Redis Pub/Sub
           </p>
         </div>
