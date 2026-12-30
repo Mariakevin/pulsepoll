@@ -69,7 +69,7 @@ export function EditPollPage() {
     <Layout narrow>
       <Link
         to={id ? `/polls/${id}` : '/dashboard'}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-[#475569] transition hover:text-[#312E81]"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-[#44403C] transition hover:text-[#171717]"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         Back to poll
@@ -80,16 +80,16 @@ export function EditPollPage() {
           <Spinner label="Loading poll..." />
         </div>
       ) : error || !poll ? (
-        <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-6 text-sm font-medium text-red-700">
+        <div className="mt-6 rounded-lg border border-red-200 bg-red-50 p-6 text-sm font-medium text-red-700">
           {error || 'Poll not found.'}
         </div>
       ) : (
         <>
           <div className="mt-4">
-            <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#312E81]">
+            <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#171717]">
               Edit poll
             </h1>
-            <p className="mt-1.5 text-sm text-[#475569]">
+            <p className="mt-1.5 text-sm text-[#44403C]">
               Updates apply immediately for everyone currently viewing the poll.
             </p>
           </div>

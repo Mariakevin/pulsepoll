@@ -7,18 +7,18 @@ export function NotFoundPage() {
   return (
     <Layout narrow>
       <div className="py-16 text-center">
-        <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#475569]">
+        <p className="text-xs font-semibold tracking-widest text-[#44403C]">
           Error 404
         </p>
-        <h1 className="mt-2 font-display text-3xl font-extrabold text-[#312E81]">
+        <h1 className="mt-2 font-display text-3xl font-extrabold text-[#171717]">
           Page not found
         </h1>
-        <p className="mt-2 text-sm text-[#475569]">
+        <p className="mt-2 text-sm text-[#44403C]">
           The page you are looking for doesn&apos;t exist or has moved.
         </p>
         <Link
           to="/"
-          className="mt-6 inline-flex rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+          className="mt-6 inline-flex rounded-md bg-[#171717] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#2A2A2A]"
         >
           Return home
         </Link>

@@ -27,21 +27,21 @@ export function ResultBars({
           <div
             key={opt.id}
             role="listitem"
-            className={`relative overflow-hidden rounded-xl border bg-white p-3.5 shadow-soft transition-colors ${
+            className={`relative overflow-hidden rounded-md border bg-white p-3.5 shadow-soft transition-colors ${
               isVoted
-                ? 'border-indigo-300 ring-1 ring-indigo-100'
+                ? 'border-[#171717] ring-1 ring-red-100'
                 : isLeader
-                  ? 'border-emerald-200'
-                  : 'border-[#E0E7FF]'
+                  ? 'border-amber-300'
+                  : 'border-[#D8D5C9]'
             } ${isFlashing ? 'vote-flash' : ''}`}
           >
             {/* Background progress bar */}
             <div
               className={`pointer-events-none absolute inset-y-0 left-0 transition-[width] duration-500 ease-out ${
                 isVoted
-                  ? 'bg-indigo-500/12'
+                  ? 'bg-[#D92B1F]/12'
                   : isLeader
-                    ? 'bg-emerald-500/12'
+                    ? 'bg-amber-500/15'
                     : 'bg-slate-900/[0.045]'
               }`}
               style={{ width: `${pct}%` }}
@@ -53,12 +53,12 @@ export function ResultBars({
                 {isVoted ? (
                   <span
                     aria-hidden="true"
-                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white"
+                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#171717] text-white"
                   >
                     <Check className="h-3 w-3 stroke-[3]" aria-hidden="true" />
                   </span>
                 ) : null}
-                <span className="break-words text-sm font-semibold text-[#312E81]">
+                <span className="break-words text-sm font-semibold text-[#171717]">
                   {opt.text}
                   {isVoted ? <span className="sr-only"> (your vote)</span> : null}
                   {isLeader && !isVoted && totalVotes > 0 ? (
@@ -66,28 +66,28 @@ export function ResultBars({
                   ) : null}
                 </span>
                 {isVoted ? (
-                  <span aria-hidden="true" className="hidden shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 sm:inline-flex">
+                  <span aria-hidden="true" className="hidden shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-[#B42318] sm:inline-flex">
                     Your vote
                   </span>
                 ) : null}
                 {isLeader && !isVoted && totalVotes > 0 ? (
-                  <span aria-hidden="true" className="hidden shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 sm:inline-flex">
+                  <span aria-hidden="true" className="hidden shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 sm:inline-flex">
                     Leading
                   </span>
                 ) : null}
               </div>
 
               <div className="flex shrink-0 items-baseline gap-2.5 font-mono tabular-nums">
-                <span className="text-xs text-[#475569]">
+                <span className="text-xs text-[#44403C]">
                   {formatVoteCount(opt.count)}
                 </span>
                 <span
                   className={`w-11 text-right text-sm font-semibold ${
                     isVoted
-                      ? 'text-indigo-700'
+                      ? 'text-[#B42318]'
                       : isLeader
-                        ? 'text-emerald-700'
-                        : 'text-[#312E81]'
+                        ? 'text-amber-800'
+                        : 'text-[#171717]'
                   }`}
                 >
                   {pct}%
@@ -97,7 +97,7 @@ export function ResultBars({
 
             {/* Thin crisp accent track along the bottom edge (accessible progressbar) */}
             <div
-              className="relative mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#EEF2FF]"
+              className="relative mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E3E1D5]"
               role="progressbar"
               aria-valuenow={pct}
               aria-valuemin={0}
@@ -107,9 +107,9 @@ export function ResultBars({
               <div
                 className={`h-full rounded-full transition-[width] duration-500 ease-out ${
                   isVoted
-                    ? 'bg-gradient-to-r from-indigo-600 to-violet-500'
+                    ? 'bg-[#171717]'
                     : isLeader
-                      ? 'bg-gradient-to-r from-emerald-600 to-emerald-400'
+                      ? 'bg-amber-500'
                       : 'bg-slate-500'
                 }`}
                 style={{ width: `${pct}%` }}

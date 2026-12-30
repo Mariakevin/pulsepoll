@@ -6,8 +6,8 @@ const CONFIG: Record<
 > = {
   live: {
     label: 'Live',
-    dot: 'bg-emerald-500',
-    text: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+    dot: 'bg-white',
+    text: 'bg-[#D92B1F] text-white border-[#D92B1F]',
     ping: true,
   },
   connecting: {
