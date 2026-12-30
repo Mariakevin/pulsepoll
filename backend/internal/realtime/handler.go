@@ -205,7 +205,7 @@ func (h *Handler) StreamEvents(c *gin.Context) {
 			}
 			c.Writer.Flush()
 
-			if ev.Type == EventPollDeleted || ev.Type == EventPollClosed {
+			if ev.Type == EventPollDeleted {
 				return
 			}
 		}
