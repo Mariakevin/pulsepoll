@@ -144,6 +144,12 @@ npm test
 npm run build
 ```
 
+## Live Deployment
+
+- **App:** https://pulsepoll-web-jj99.onrender.com
+- **API:** https://pulsepoll-api-ml0e.onrender.com (`GET /api/health` → `{"status":"ok","mongo":"ok","redis":"ok"}`)
+- **Hosting:** Render (Docker backend + static frontend) · MongoDB Atlas (M0) · Upstash Redis
+
 ## Public Deployment Guide
 
 You can deploy the entire stack on free/low-cost tiers using **MongoDB Atlas** + **Upstash Redis** + **Render** (via the included [render.yaml](render.yaml)):
@@ -169,8 +175,8 @@ You can deploy the entire stack on free/low-cost tiers using **MongoDB Atlas** +
 
 ## Submission Checklist (GUVI Internship)
 
-- [ ] Push this repository to a **public GitHub repo** (ensure `.env` is not committed).
-- [ ] Deploy the frontend, backend, MongoDB, and Redis to a **working public HTTPS URL**.
+- [x] Push this repository to a **public GitHub repo** (ensure `.env` is not committed). — https://github.com/Mariakevin/pulsepoll
+- [x] Deploy the frontend, backend, MongoDB, and Redis to a **working public HTTPS URL**. — https://pulsepoll-web-jj99.onrender.com
 - [ ] Record the **mandatory 3–5 minute video** (unlisted YouTube or public Google Drive link) covering:
   - Demo: signup/login → create poll → copy/QR share → vote from a second browser/incognito → live update without refresh.
   - Explain MongoDB vs Redis responsibilities.
