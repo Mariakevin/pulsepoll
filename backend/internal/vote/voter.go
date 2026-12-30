@@ -6,7 +6,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/pulsepoll/backend/internal/auth"
@@ -15,7 +17,9 @@ import (
 const (
 	// VoterCookieName stores the HMAC-signed anonymous voter identity.
 	VoterCookieName = "pulsepoll_voter"
-	voterCookieTTL  = 365 * 24 * 60 * 60 // 1 year
+	// VoterHeaderName carries the same HMAC-signed token as a fallback when cross-site cookies are blocked.
+	VoterHeaderName = "X-Voter-Token"
+	voterCookieTTL  = 30 * 24 * 60 * 60 // 30 days, matches signed token expiry
 )
 
 // VoterIdentity signs and verifies anonymous voter cookies using HMAC-SHA256.
@@ -52,28 +56,30 @@ func (v *VoterIdentity) PeekKey(c *gin.Context) string {
 	if uid := auth.CurrentUserID(c); uid != "" {
 		return "user:" + uid
 	}
-	if id, ok := v.readSignedCookie(c); ok {
+	if id, _, ok := v.readSignedIdentity(c); ok {
 		return "anon:" + id
 	}
 	return ""
 }
 
-// EnsureKey returns the voter key, creating and setting a signed anonymous voter
-// cookie when the visitor is neither logged in nor carrying a valid cookie.
-func (v *VoterIdentity) EnsureKey(c *gin.Context) (string, error) {
+// EnsureKey returns the voter key and (for anonymous voters) the HMAC-signed token.
+// It sets the HttpOnly signed cookie and exposes the signed token as a fallback for
+// cross-site deployments where third-party cookies may be blocked by browsers.
+func (v *VoterIdentity) EnsureKey(c *gin.Context) (string, string, error) {
 	if uid := auth.CurrentUserID(c); uid != "" {
-		return "user:" + uid, nil
+		return "user:" + uid, "", nil
 	}
-	if id, ok := v.readSignedCookie(c); ok {
-		return "anon:" + id, nil
+	if id, signed, ok := v.readSignedIdentity(c); ok {
+		c.Header(VoterHeaderName, signed)
+		return "anon:" + id, signed, nil
 	}
 
 	raw := make([]byte, 16)
 	if _, err := rand.Read(raw); err != nil {
-		return "", err
+		return "", "", err
 	}
 	id := hex.EncodeToString(raw)
-	signed := id + "." + v.sign(id)
+	signed := v.issueSigned(id)
 
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name:     VoterCookieName,
@@ -85,21 +91,41 @@ func (v *VoterIdentity) EnsureKey(c *gin.Context) (string, error) {
 		Secure:   v.secure,
 		SameSite: v.sameSite,
 	})
+	c.Header(VoterHeaderName, signed)
 
-	return "anon:" + id, nil
+	return "anon:" + id, signed, nil
 }
 
-func (v *VoterIdentity) readSignedCookie(c *gin.Context) (string, bool) {
-	raw, err := c.Cookie(VoterCookieName)
-	if err != nil || raw == "" {
-		return "", false
+func (v *VoterIdentity) readSignedIdentity(c *gin.Context) (string, string, bool) {
+	if raw, err := c.Cookie(VoterCookieName); err == nil && raw != "" {
+		if id, ok := v.verifySigned(raw); ok {
+			return id, raw, true
+		}
 	}
+	if raw := strings.TrimSpace(c.GetHeader(VoterHeaderName)); raw != "" {
+		if id, ok := v.verifySigned(raw); ok {
+			return id, raw, true
+		}
+	}
+	return "", "", false
+}
+
+func (v *VoterIdentity) issueSigned(id string) string {
+	payload := id + "." + strconv.FormatInt(time.Now().Add(30*24*time.Hour).Unix(), 10)
+	return payload + "." + v.sign(payload)
+}
+
+func (v *VoterIdentity) verifySigned(raw string) (string, bool) {
 	parts := strings.Split(raw, ".")
-	if len(parts) != 2 || len(parts[0]) != 32 || parts[1] == "" {
+	if len(parts) != 3 || len(parts[0]) != 32 || parts[1] == "" || parts[2] == "" {
 		return "", false
 	}
-	id, sig := parts[0], parts[1]
-	expected := v.sign(id)
+	id, expStr, sig := parts[0], parts[1], parts[2]
+	exp, err := strconv.ParseInt(expStr, 10, 64)
+	if err != nil || time.Now().Unix() > exp {
+		return "", false
+	}
+	expected := v.sign(id + "." + expStr)
 	if !hmac.Equal([]byte(sig), []byte(expected)) {
 		return "", false
 	}

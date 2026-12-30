@@ -33,7 +33,7 @@ func (h *Handler) Vote(c *gin.Context) {
 		return
 	}
 
-	voterKey, err := h.voters.EnsureKey(c)
+	voterKey, signedToken, err := h.voters.EnsureKey(c)
 	if err != nil {
 		slog.Error("ensure_voter_key_failed", "err", err)
 		httpx.JSONError(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Could not verify voter session.")
@@ -64,5 +64,9 @@ func (h *Handler) Vote(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"poll": resp})
+	payload := gin.H{"poll": resp}
+	if signedToken != "" {
+		payload["voter_token"] = signedToken
+	}
+	c.JSON(http.StatusOK, payload)
 }

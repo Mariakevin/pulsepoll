@@ -47,8 +47,17 @@ export function usePollEvents({
     let closed = false;
     let source: EventSource | null = null;
     let retryTimer: number | null = null;
+    let pollTimer: number | null = null;
     let retryDelayMs = 1000;
     let hasConnectedOnce = false;
+    let consecutiveFailures = 0;
+
+    const stopPollingFallback = () => {
+      if (pollTimer !== null) {
+        window.clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    };
 
     const connect = () => {
       if (closed) return;
@@ -62,6 +71,8 @@ export function usePollEvents({
         const wasReconnect = hasConnectedOnce;
         hasConnectedOnce = true;
         retryDelayMs = 1000;
+        consecutiveFailures = 0;
+        stopPollingFallback();
         setState('live');
         if (wasReconnect) {
           onResyncRef.current();
@@ -95,15 +106,28 @@ export function usePollEvents({
 
       source.onerror = () => {
         if (closed) return;
-        setState('reconnecting');
         // EventSource automatically retries when readyState === CONNECTING,
         // but if it transitioned to CLOSED (e.g., network proxy reset), schedule backoff.
         if (source && source.readyState === EventSource.CLOSED) {
+          consecutiveFailures += 1;
           source.close();
+          if (consecutiveFailures >= 5) {
+            // Terminal failure (e.g. 401/404): stop hammering reconnects,
+            // surface offline, and fall back to periodic resync polling.
+            setState('offline');
+            stopPollingFallback();
+            pollTimer = window.setInterval(() => {
+              onResyncRef.current();
+            }, 15000);
+            return;
+          }
+          setState('reconnecting');
           retryTimer = window.setTimeout(() => {
             connect();
           }, retryDelayMs);
           retryDelayMs = Math.min(retryDelayMs * 2, 15000);
+        } else {
+          setState('reconnecting');
         }
       };
     };
@@ -115,6 +139,7 @@ export function usePollEvents({
       if (retryTimer !== null) {
         window.clearTimeout(retryTimer);
       }
+      stopPollingFallback();
       source?.close();
     };
   }, [pollId, enabled]);

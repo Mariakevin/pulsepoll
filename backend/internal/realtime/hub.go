@@ -22,9 +22,11 @@ type Hub struct {
 	subs   map[string]map[chan Event]struct{}
 	pubsub *redis.PubSub
 
-	ctx    context.Context
-	cancel context.CancelFunc
-	wg     sync.WaitGroup
+	ctx       context.Context
+	cancel    context.CancelFunc
+	wg        sync.WaitGroup
+	done      chan struct{}
+	closeOnce sync.Once
 }
 
 // NewHub creates a Hub and starts its background Redis Pub/Sub listener loop.
@@ -35,6 +37,7 @@ func NewHub(rdb *redis.Client) *Hub {
 		subs:   make(map[string]map[chan Event]struct{}),
 		ctx:    ctx,
 		cancel: cancel,
+		done:   make(chan struct{}),
 	}
 	h.wg.Add(1)
 	go h.runLoop()
@@ -80,7 +83,10 @@ func (h *Hub) Subscribe(pollID string) (<-chan Event, func()) {
 			h.mu.Unlock()
 
 			if lastForPoll && ps != nil {
-				if err := ps.Unsubscribe(context.Background(), PollChannel(pollID)); err != nil && h.ctx.Err() == nil {
+				unsubCtx, cancelUnsub := context.WithTimeout(context.Background(), 5*time.Second)
+				err := ps.Unsubscribe(unsubCtx, PollChannel(pollID))
+				cancelUnsub()
+				if err != nil && h.ctx.Err() == nil {
 					slog.Warn("hub_unsubscribe_failed", "poll_id", pollID, "err", err)
 				}
 			}
@@ -90,8 +96,12 @@ func (h *Hub) Subscribe(pollID string) (<-chan Event, func()) {
 	return ch, unsubscribe
 }
 
+// Done is closed when the Hub shuts down; SSE handlers exit on it.
+func (h *Hub) Done() <-chan struct{} { return h.done }
+
 // Close shuts down the background listener and releases Redis resources.
 func (h *Hub) Close() {
+	h.closeOnce.Do(func() { close(h.done) })
 	h.cancel()
 	h.mu.Lock()
 	ps := h.pubsub

@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -11,33 +12,41 @@ import (
 
 // Config holds validated runtime configuration loaded from environment variables.
 type Config struct {
-	Port                string
-	Env                 string
-	PublicAppURL        string
-	CORSOrigins         []string
-	MongoURI            string
-	MongoDB             string
-	RedisURL            string
-	RedisPollTTL        time.Duration
-	JWTSecret           string
-	VoterSecret         string
-	JWTTTL              time.Duration
-	CookieSecure        bool
-	CookieSameSite      string
-	CookieDomain        string
-	RateLimitEnabled    bool
-	MaxBodyBytes        int64
+	Port             string
+	Env              string
+	PublicAppURL     string
+	CORSOrigins      []string
+	MongoURI         string
+	MongoDB          string
+	RedisURL         string
+	RedisPollTTL     time.Duration
+	JWTSecret        string
+	VoterSecret      string
+	JWTTTL           time.Duration
+	CookieSecure     bool
+	CookieSameSite   string
+	CookieDomain     string
+	RateLimitEnabled bool
+	MaxBodyBytes     int64
+	TrustedProxies   []string
 }
 
 // Load reads environment variables, applies safe development defaults, and validates constraints.
 func Load() (*Config, error) {
 	env := strings.ToLower(getEnv("ENV", "development"))
-	isProd := env == "production" || env == "prod"
+	isProd := env != "development" // only explicit development gets dev defaults; anything else is hardened
 
 	port := getEnv("PORT", "8080")
 	publicAppURL := strings.TrimRight(getEnv("PUBLIC_APP_URL", "http://localhost:5173"), "/")
 
-	corsRaw := getEnv("CORS_ORIGINS", publicAppURL+",http://localhost:5173,http://localhost:3000")
+	corsRaw := strings.TrimSpace(os.Getenv("CORS_ORIGINS"))
+	if corsRaw == "" {
+		if isProd {
+			corsRaw = publicAppURL
+		} else {
+			corsRaw = publicAppURL + ",http://localhost:5173,http://localhost:3000"
+		}
+	}
 	corsOrigins := splitAndClean(corsRaw)
 	if len(corsOrigins) == 0 {
 		return nil, errors.New("CORS_ORIGINS must include at least one allowed origin")
@@ -53,8 +62,8 @@ func Load() (*Config, error) {
 	}
 
 	jwtHours, err := getEnvInt("JWT_TTL_HOURS", 24)
-	if err != nil || jwtHours < 1 || jwtHours > 720 {
-		return nil, fmt.Errorf("JWT_TTL_HOURS must be an integer between 1 and 720")
+	if err != nil || jwtHours < 1 || jwtHours > 168 {
+		return nil, fmt.Errorf("JWT_TTL_HOURS must be an integer between 1 and 168")
 	}
 
 	jwtSecret := os.Getenv("JWT_SECRET")
@@ -75,6 +84,30 @@ func Load() (*Config, error) {
 		}
 		if voterSecret == "" {
 			voterSecret = "dev-only-voter-secret-change-me-in-production-32bytes"
+		}
+	}
+
+	if isProd {
+		if strings.TrimSpace(os.Getenv("MONGO_URI")) == "" {
+			return nil, errors.New("MONGO_URI is required in production")
+		}
+		if strings.TrimSpace(os.Getenv("REDIS_URL")) == "" {
+			return nil, errors.New("REDIS_URL is required in production")
+		}
+		if err := validateProdPublicURL(publicAppURL); err != nil {
+			return nil, err
+		}
+		hasGoodOrigin := false
+		for _, origin := range corsOrigins {
+			if origin == "*" {
+				return nil, errors.New("CORS_ORIGINS must not contain '*' in production")
+			}
+			if isHTTPSOrigin(origin) {
+				hasGoodOrigin = true
+			}
+		}
+		if !hasGoodOrigin {
+			return nil, errors.New("CORS_ORIGINS must include at least one https origin in production")
 		}
 	}
 
@@ -115,6 +148,7 @@ func Load() (*Config, error) {
 		CookieDomain:     strings.TrimSpace(os.Getenv("COOKIE_DOMAIN")),
 		RateLimitEnabled: rateLimitEnabled,
 		MaxBodyBytes:     1 << 20, // 1 MiB
+		TrustedProxies:   parseTrustedProxies(),
 	}, nil
 }
 
@@ -162,4 +196,44 @@ func splitAndClean(raw string) []string {
 		}
 	}
 	return out
+}
+
+// parseTrustedProxies resolves TRUSTED_PROXIES: unset defaults to private
+// ranges (Docker bridge + typical PaaS load balancers), "*" trusts all,
+// empty trusts none.
+func parseTrustedProxies() []string {
+	raw, present := os.LookupEnv("TRUSTED_PROXIES")
+	if !present {
+		return []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10"}
+	}
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil
+	}
+	if raw == "*" {
+		return []string{"*"}
+	}
+	cleaned := splitAndClean(raw)
+	if len(cleaned) == 0 {
+		return nil
+	}
+	return cleaned
+}
+
+func isLocalHost(host string) bool {
+	h := strings.ToLower(host)
+	return h == "localhost" || h == "127.0.0.1" || h == "::1"
+}
+
+func validateProdPublicURL(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Host == "" || isLocalHost(u.Hostname()) {
+		return errors.New("PUBLIC_APP_URL must be a public https URL in production")
+	}
+	return nil
+}
+
+func isHTTPSOrigin(origin string) bool {
+	u, err := url.Parse(origin)
+	return err == nil && u.Scheme == "https" && u.Host != "" && !isLocalHost(u.Hostname())
 }

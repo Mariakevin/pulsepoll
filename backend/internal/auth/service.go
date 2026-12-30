@@ -14,6 +14,15 @@ import (
 	"go.mongodb.org/mongo-driver/mongo"
 )
 
+// dummyPasswordHash lets Login spend equal bcrypt time for unknown emails,
+// so response timing does not reveal whether an account exists.
+var dummyPasswordHash string
+
+func init() {
+	h, _ := HashPassword("pulsepoll-timing-dummy-password")
+	dummyPasswordHash = h
+}
+
 var (
 	ErrEmailTaken         = errors.New("an account with this email already exists")
 	ErrInvalidCredentials = errors.New("invalid email or password")
@@ -133,6 +142,7 @@ func (s *Service) Login(ctx context.Context, req LoginRequest) (*User, error) {
 	err := s.users.FindOne(ctx, bson.M{"email": email}).Decode(&user)
 	if err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
+			_ = CheckPassword(dummyPasswordHash, password)
 			return nil, ErrInvalidCredentials
 		}
 		return nil, fmt.Errorf("find user: %w", err)

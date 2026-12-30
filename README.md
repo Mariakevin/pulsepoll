@@ -33,8 +33,9 @@ All Viewers ◀──SSE /api/polls/:id/events──── Multiplexed Hub ◀�
 ### Duplicate-Vote Strategy & Tradeoffs
 - **Logged-in users** are keyed by `user:<object_id>` so they cannot vote twice across devices.
 - **Anonymous voters** receive an `HttpOnly`, HMAC-SHA256-signed `pulsepoll_voter` cookie (`anon:<random_id>`). Tampering invalidates the signature.
+- **Cross-site resilience (`.onrender.com` / Safari / Brave / Incognito):** Because Render static and web services sit on separate subdomains under the Public Suffix List, browsers that block third-party cookies may drop cross-site cookies. To stay resilient, the backend also returns the JWT (stored in `sessionStorage` and sent via `Authorization: Bearer`) and echoes the HMAC-signed opaque voter token (stored in `localStorage` and sent via `X-Voter-Token`). Cookies remain primary; both headers are strictly verified server-side.
 - Combined with Redis per-IP-per-poll rate limiting (`30 req/min`).
-- *Tradeoff:* Clearing browser cookies or switching browsers allows an anonymous visitor to vote again. That keeps voting frictionless (no forced login for the audience) while preventing accidental or casual double voting.
+- *Tradeoff:* Clearing browser cookies and local storage allows an anonymous visitor to vote again. That keeps voting frictionless (no forced login for the audience) while preventing accidental or casual double voting.
 
 ## Repository Structure
 

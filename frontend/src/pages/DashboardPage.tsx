@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BarChart3,
+  Check,
   Clock,
   ExternalLink,
   Lock,
   Pencil,
   Plus,
+  RefreshCw,
   RotateCcw,
   Share2,
   Trash2,
@@ -36,18 +38,34 @@ export function DashboardPage() {
   const [polls, setPolls] = useState<PollSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [filter, setFilter] = useState<FilterTab>('all');
 
   const [shareTarget, setShareTarget] = useState<PollSummary | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<PollSummary | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
-  const loadPolls = useCallback(async () => {
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const loadPolls = useCallback(async (isManual = false) => {
     setError(null);
+    if (isManual) setRefreshing(true);
     try {
       const data = await pollsApi.listMyPolls();
       setPolls(data);
+      setLoadFailed(false);
     } catch (err) {
+      setLoadFailed(true);
       setError(
         err instanceof ApiError
           ? err.message
@@ -55,11 +73,27 @@ export function DashboardPage() {
       );
     } finally {
       setLoading(false);
+      if (isManual) setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
     void loadPolls();
+  }, [loadPolls]);
+
+  // Soft-refresh vote totals whenever the creator returns to this tab.
+  useEffect(() => {
+    const onFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void loadPolls();
+      }
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
   }, [loadPolls]);
 
   const stats = useMemo(() => {
@@ -89,6 +123,7 @@ export function DashboardPage() {
             : item,
         ),
       );
+      showToast('Poll closed. Live viewers now see final results.');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not close poll.');
     } finally {
@@ -112,6 +147,7 @@ export function DashboardPage() {
             : item,
         ),
       );
+      showToast(poll.status === 'draft' ? 'Poll published and open for voting.' : 'Poll reopened for voting.');
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -131,6 +167,7 @@ export function DashboardPage() {
       await pollsApi.deletePoll(deleteTarget.id);
       setPolls((prev) => prev.filter((item) => item.id !== deleteTarget.id));
       setDeleteTarget(null);
+      showToast('Poll deleted.');
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : 'Could not delete poll.',
@@ -144,26 +181,38 @@ export function DashboardPage() {
     <Layout>
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="text-sm font-medium text-[#64748B]">
+          <p className="text-sm font-medium text-[#475569]">
             {user ? `Hi, ${user.name}` : 'Dashboard'}
           </p>
           <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight text-[#312E81]">
             Your polls
           </h1>
         </div>
-        <Link
-          to="/polls/new"
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Create new poll
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={refreshing || loading}
+            onClick={() => void loadPolls(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E0E7FF] bg-white px-3.5 py-2.5 text-sm font-medium text-[#475569] shadow-soft transition hover:border-[#C7D2FE] hover:text-[#312E81] disabled:opacity-60"
+            aria-label="Refresh vote counts"
+          >
+            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <span>Refresh</span>
+          </button>
+          <Link
+            to="/polls/new"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Create new poll
+          </Link>
+        </div>
       </div>
 
       {/* Stat strip */}
       <div className="mt-6 grid grid-cols-3 gap-3 sm:gap-4">
         <div className="rounded-2xl border border-[#E0E7FF] bg-white p-4 shadow-soft sm:p-5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#475569]">
             Total polls
           </p>
           <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#312E81]">
@@ -171,7 +220,7 @@ export function DashboardPage() {
           </p>
         </div>
         <div className="rounded-2xl border border-[#E0E7FF] bg-white p-4 shadow-soft sm:p-5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#475569]">
             Open now
           </p>
           <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-600">
@@ -179,7 +228,7 @@ export function DashboardPage() {
           </p>
         </div>
         <div className="rounded-2xl border border-[#E0E7FF] bg-white p-4 shadow-soft sm:p-5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#475569]">
             Total votes
           </p>
           <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-indigo-600">
@@ -191,9 +240,16 @@ export function DashboardPage() {
       {error ? (
         <div
           role="alert"
-          className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+          className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
         >
-          {error}
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => void loadPolls(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-red-700 shadow-soft transition hover:bg-red-100"
+          >
+            Retry
+          </button>
         </div>
       ) : null}
 
@@ -205,6 +261,7 @@ export function DashboardPage() {
             <button
               key={tab}
               type="button"
+              aria-pressed={active}
               onClick={() => setFilter(tab)}
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize transition ${
                 active
@@ -224,7 +281,7 @@ export function DashboardPage() {
           <div className="py-16">
             <Spinner label="Loading your polls..." />
           </div>
-        ) : polls.length === 0 ? (
+        ) : loadFailed && polls.length === 0 ? null : polls.length === 0 ? (
           <EmptyState
             icon={<BarChart3 className="h-6 w-6" aria-hidden="true" />}
             title="No polls yet"
@@ -258,7 +315,7 @@ export function DashboardPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-2">
                         <PollStatusBadge status={poll.status} />
-                        <span className="font-mono text-xs text-[#64748B]">
+                        <span className="font-mono text-xs text-[#475569]">
                           {poll.option_count} options
                         </span>
                       </div>
@@ -280,11 +337,10 @@ export function DashboardPage() {
                       </p>
                     ) : null}
 
-                    {poll.expires_at ? (
-                      <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-[#64748B]">
+                    {poll.expires_at && poll.status !== 'closed' ? (
+                      <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-[#475569]">
                         <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                        {poll.status === 'closed' ? 'Closed' : 'Closes'}{' '}
-                        {formatDateTime(poll.expires_at)}
+                        Closes {formatDateTime(poll.expires_at)}
                       </p>
                     ) : null}
                   </div>
@@ -345,7 +401,7 @@ export function DashboardPage() {
                       disabled={busy}
                       onClick={() => setDeleteTarget(poll)}
                       aria-label={`Delete ${poll.question}`}
-                      className="ml-auto rounded-lg p-1.5 text-[#64748B] transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                      className="ml-auto rounded-lg p-1.5 text-[#475569] transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -382,6 +438,17 @@ export function DashboardPage() {
         onConfirm={confirmDelete}
         onCancel={() => setDeleteTarget(null)}
       />
+
+      {toast ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-800 shadow-lift"
+        >
+          <Check className="h-4 w-4 stroke-[3] text-emerald-600" aria-hidden="true" />
+          {toast}
+        </div>
+      ) : null}
     </Layout>
   );
 }

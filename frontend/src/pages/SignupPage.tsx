@@ -34,6 +34,13 @@ export function SignupPage() {
     }
     if (Object.keys(localErrors).length > 0) {
       setFields(localErrors);
+      setError('Please fix the highlighted fields below.');
+      const firstInvalid = localErrors.name
+        ? 'signup-name'
+        : localErrors.email
+          ? 'signup-email'
+          : 'signup-password';
+      document.getElementById(firstInvalid)?.focus();
       return;
     }
 
@@ -95,15 +102,20 @@ export function SignupPage() {
             </label>
             <input
               id="signup-name"
+              aria-invalid={Boolean(fields.name)}
+              aria-describedby={fields.name ? 'signup-name-error' : undefined}
               type="text"
               autoComplete="name"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (fields.name) setFields((prev) => ({ ...prev, name: '' }));
+              }}
               placeholder="Avery Patel"
-              className="mt-1.5 w-full rounded-xl border border-[#E0E7FF] bg-[#EEF2FF] px-3.5 py-2.5 text-sm text-[#312E81] placeholder-[#94A3B8] focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
+              className="mt-1.5 w-full rounded-xl border border-[#E0E7FF] bg-[#EEF2FF] px-3.5 py-2.5 text-sm text-[#312E81] placeholder-[#475569] focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
             />
             {fields.name ? (
-              <p className="mt-1 text-xs font-medium text-red-600">
+              <p id="signup-name-error" className="mt-1 text-xs font-medium text-red-600">
                 {fields.name}
               </p>
             ) : null}
@@ -118,15 +130,20 @@ export function SignupPage() {
             </label>
             <input
               id="signup-email"
+              aria-invalid={Boolean(fields.email)}
+              aria-describedby={fields.email ? 'signup-email-error' : undefined}
               type="email"
               autoComplete="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (fields.email) setFields((prev) => ({ ...prev, email: '' }));
+              }}
               placeholder="you@example.com"
-              className="mt-1.5 w-full rounded-xl border border-[#E0E7FF] bg-[#EEF2FF] px-3.5 py-2.5 text-sm text-[#312E81] placeholder-[#94A3B8] focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
+              className="mt-1.5 w-full rounded-xl border border-[#E0E7FF] bg-[#EEF2FF] px-3.5 py-2.5 text-sm text-[#312E81] placeholder-[#475569] focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
             />
             {fields.email ? (
-              <p className="mt-1 text-xs font-medium text-red-600">
+              <p id="signup-email-error" className="mt-1 text-xs font-medium text-red-600">
                 {fields.email}
               </p>
             ) : null}
@@ -142,18 +159,23 @@ export function SignupPage() {
             <div className="relative mt-1.5">
               <input
                 id="signup-password"
+              aria-invalid={Boolean(fields.password)}
+              aria-describedby={fields.password ? 'signup-password-error' : undefined}
                 type={showPw ? 'text' : 'password'}
                 autoComplete="new-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                setPassword(e.target.value);
+                if (fields.password) setFields((prev) => ({ ...prev, password: '' }));
+              }}
                 placeholder="At least 8 characters"
-                className="w-full rounded-xl border border-[#E0E7FF] bg-[#EEF2FF] px-3.5 py-2.5 pr-10 text-sm text-[#312E81] placeholder-[#94A3B8] focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
+                className="w-full rounded-xl border border-[#E0E7FF] bg-[#EEF2FF] px-3.5 py-2.5 pr-10 text-sm text-[#312E81] placeholder-[#475569] focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
               />
               <button
                 type="button"
                 onClick={() => setShowPw((v) => !v)}
                 aria-label={showPw ? 'Hide password' : 'Show password'}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#64748B] hover:text-[#312E81]"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#475569] hover:text-[#312E81]"
               >
                 {showPw ? (
                   <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -163,7 +185,7 @@ export function SignupPage() {
               </button>
             </div>
             {fields.password ? (
-              <p className="mt-1 text-xs font-medium text-red-600">
+              <p id="signup-password-error" className="mt-1 text-xs font-medium text-red-600">
                 {fields.password}
               </p>
             ) : null}

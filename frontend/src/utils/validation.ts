@@ -4,6 +4,7 @@ export function validatePollFormClient(input: {
   options: string[];
   expiresAtLocal: string;
   skipOptionsCheck?: boolean;
+  allowPastExpiresAt?: boolean;
 }): Record<string, string> {
   const errors: Record<string, string> = {};
   const q = input.question.trim();
@@ -40,7 +41,7 @@ export function validatePollFormClient(input: {
     const target = new Date(input.expiresAtLocal);
     if (Number.isNaN(target.getTime())) {
       errors.expires_at = 'Enter a valid closing date and time.';
-    } else if (target.getTime() <= Date.now() + 30_000) {
+    } else if (!input.allowPastExpiresAt && target.getTime() <= Date.now() + 30_000) {
       errors.expires_at = 'Closing date must be in the future.';
     }
   }

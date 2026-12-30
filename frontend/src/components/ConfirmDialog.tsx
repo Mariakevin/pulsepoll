@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useModalFocus } from '../hooks/useModalFocus';
 
 export function ConfirmDialog({
   open,
@@ -19,14 +19,9 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !busy) onCancel();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, busy, onCancel]);
+  const panelRef = useModalFocus<HTMLDivElement>(open, () => {
+    if (!busy) onCancel();
+  });
 
   if (!open) return null;
 
@@ -40,7 +35,9 @@ export function ConfirmDialog({
       onClick={() => !busy && onCancel()}
     >
       <div
-        className="w-full max-w-sm rounded-2xl border border-[#E0E7FF] bg-white p-6 shadow-2xl"
+        ref={panelRef}
+        tabIndex={-1}
+        className="w-full max-w-sm rounded-2xl border border-[#E0E7FF] bg-white p-6 shadow-2xl outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <h2

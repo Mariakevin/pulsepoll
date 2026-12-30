@@ -7,8 +7,16 @@ TMP_VOTER=$(mktemp)
 TMP_SSE=$(mktemp)
 trap 'rm -f "$TMP_OWNER" "$TMP_VOTER" "$TMP_SSE"' EXIT
 
-echo "1. Checking /api/health..."
-HEALTH=$(curl -sf "${BASE_URL}/api/health")
+echo "1. Checking /api/health (with retries for cold starts)..."
+HEALTH=""
+for attempt in 1 2 3 4 5 6 7 8 9 10; do
+  if HEALTH=$(curl -sf --connect-timeout 10 --max-time 30 "${BASE_URL}/api/health" 2>/dev/null); then
+    break
+  fi
+  echo "   attempt ${attempt} failed; waiting 3s..."
+  sleep 3
+done
+test -n "$HEALTH"
 echo "   $HEALTH"
 
 EMAIL="smoke_$(date +%s)@example.com"
@@ -25,9 +33,12 @@ POLL_ID=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["poll"]["id"])
 echo "   Created poll ID: ${POLL_ID}"
 
 echo "4. Opening SSE listener..."
-timeout 8 curl -sN "${BASE_URL}/api/polls/${POLL_ID}/events" > "$TMP_SSE" &
+timeout 8 curl -sN --max-time 8 "${BASE_URL}/api/polls/${POLL_ID}/events" > "$TMP_SSE" &
 SSE_PID=$!
-sleep 1
+for attempt in 1 2 3 4 5; do
+  grep -q "event: snapshot" "$TMP_SSE" 2>/dev/null && break
+  sleep 1
+done
 
 echo "5. Casting anonymous vote..."
 VOTE_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -c "$TMP_VOTER" \

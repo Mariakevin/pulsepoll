@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -121,40 +122,79 @@ func (s *Service) GetSnapshot(ctx context.Context, doc *Poll) (*CountsSnapshot, 
 
 // HydrateFromMongo rebuilds Redis counts and voters set from MongoDB (the durable source of truth).
 func (s *Service) HydrateFromMongo(ctx context.Context, doc *Poll) (*CountsSnapshot, error) {
+	return s.hydrateFromMongo(ctx, doc, false)
+}
+
+// HydrateAfterVote rebuilds the cache authoritatively after a vote was just
+// committed to MongoDB. Unlike HydrateFromMongo it never trusts a warm
+// snapshot written by a hydrator that started before that vote landed; it
+// waits for any in-flight hydration, then rebuilds under its own lock.
+func (s *Service) HydrateAfterVote(ctx context.Context, doc *Poll) (*CountsSnapshot, error) {
+	return s.hydrateFromMongo(ctx, doc, true)
+}
+
+func (s *Service) hydrateFromMongo(ctx context.Context, doc *Poll, force bool) (*CountsSnapshot, error) {
 	pollID := doc.ID.Hex()
 	token, locked := s.cache.AcquireHydrateLock(ctx, pollID)
 	if !locked {
-		// Another request is hydrating right now; wait briefly and read warm cache.
-		for i := 0; i < 10; i++ {
-			select {
-			case <-ctx.Done():
+		if force {
+			// Poll for the lock (bounded) so our rebuild cannot be overwritten
+			// by the in-flight hydrator (fencing in Cache.Hydrate also guards).
+			for i := 0; i < 100 && ctx.Err() == nil; i++ {
+				time.Sleep(50 * time.Millisecond)
+				if token, locked = s.cache.AcquireHydrateLock(ctx, pollID); locked {
+					break
+				}
+			}
+			if !locked {
 				return s.loadCountsFromMongo(ctx, doc)
-			case <-time.After(50 * time.Millisecond):
 			}
-			if snap, warm, err := s.cache.ReadWarmSnapshot(ctx, doc); err == nil && warm {
-				return snap, nil
+		} else {
+			// Another request is hydrating right now; wait briefly and read warm cache.
+			for i := 0; i < 10; i++ {
+				select {
+				case <-ctx.Done():
+					return s.loadCountsFromMongo(ctx, doc)
+				case <-time.After(50 * time.Millisecond):
+				}
+				if snap, warm, err := s.cache.ReadWarmSnapshot(ctx, doc); err == nil && warm {
+					return snap, nil
+				}
 			}
+			return s.loadCountsFromMongo(ctx, doc)
 		}
-		return s.loadCountsFromMongo(ctx, doc)
 	}
 	defer s.cache.ReleaseHydrateLock(ctx, pollID, token)
 
-	// Double-check after acquiring lock.
-	if snap, warm, err := s.cache.ReadWarmSnapshot(ctx, doc); err == nil && warm {
-		return snap, nil
+	// Double-check after acquiring lock (non-force only: a force rebuild must
+	// re-read MongoDB even if the previous hydrator just warmed the cache).
+	if !force {
+		if snap, warm, err := s.cache.ReadWarmSnapshot(ctx, doc); err == nil && warm {
+			return snap, nil
+		}
 	}
 
 	snap, err := s.loadCountsFromMongo(ctx, doc)
 	if err != nil {
 		return nil, err
 	}
-	voters, err := s.loadVotersFromMongo(ctx, doc.ID)
+	choices, err := s.loadChoicesFromMongo(ctx, doc.ID)
 	if err != nil {
 		return nil, err
 	}
+	voters := make([]string, 0, len(choices))
+	for vk := range choices {
+		voters = append(voters, vk)
+	}
 
-	ver, err := s.cache.Hydrate(ctx, doc, snap.Counts, voters)
+	ver, err := s.cache.Hydrate(ctx, doc, snap.Counts, voters, choices, token)
 	if err != nil {
+		if errors.Is(err, ErrStaleHydrate) {
+			if warmSnap, warm, werr := s.cache.ReadWarmSnapshot(ctx, doc); werr == nil && warm {
+				return warmSnap, nil
+			}
+			return s.loadCountsFromMongo(ctx, doc)
+		}
 		slog.Warn("redis_hydrate_failed", "poll_id", pollID, "err", err)
 		return snap, nil
 	}
@@ -210,13 +250,27 @@ func (s *Service) ListByOwner(ctx context.Context, userID string) ([]PollSummary
 	}
 
 	now := time.Now().UTC()
+	totals := make([]int64, len(docs))
+	{
+		var wg sync.WaitGroup
+		sem := make(chan struct{}, 8)
+		for i := range docs {
+			wg.Add(1)
+			go func(idx int) {
+				defer wg.Done()
+				sem <- struct{}{}
+				defer func() { <-sem }()
+				if snap, err := s.GetSnapshot(ctx, &docs[idx]); err == nil {
+					totals[idx] = snap.TotalVotes
+				}
+			}(i)
+		}
+		wg.Wait()
+	}
 	summaries := make([]PollSummary, 0, len(docs))
 	for i := range docs {
 		doc := &docs[i]
-		var total int64
-		if snap, err := s.GetSnapshot(ctx, doc); err == nil {
-			total = snap.TotalVotes
-		}
+		total := totals[i]
 		summaries = append(summaries, PollSummary{
 			ID:                    doc.ID.Hex(),
 			Question:              doc.Question,
@@ -283,14 +337,17 @@ func (s *Service) Update(ctx context.Context, pollID, userID string, req UpdateP
 		if raw == "" {
 			doc.ExpiresAt = nil
 			unset["expires_at"] = ""
+		} else if parsed, perr := time.Parse(time.RFC3339, raw); perr != nil {
+			fields["expires_at"] = "Closing date must be a valid ISO-8601 timestamp."
+		} else if doc.ExpiresAt != nil && parsed.UTC().Equal(*doc.ExpiresAt) {
+			// Unchanged value (e.g. editing an already-expired poll): keep it
+			// instead of rejecting the whole update as a past date.
+			set["expires_at"] = doc.ExpiresAt
+		} else if parsed2, ferr := parseFutureTime(raw, now); ferr != nil {
+			fields["expires_at"] = ferr.Error()
 		} else {
-			parsed, err := parseFutureTime(raw, now)
-			if err != nil {
-				fields["expires_at"] = err.Error()
-			} else {
-				doc.ExpiresAt = parsed
-				set["expires_at"] = parsed
-			}
+			doc.ExpiresAt = parsed2
+			set["expires_at"] = parsed2
 		}
 	}
 
@@ -313,6 +370,7 @@ func (s *Service) Update(ctx context.Context, pollID, userID string, req UpdateP
 	}
 
 	optionsChanged := false
+	var origOptions []Option
 	if req.Options != nil {
 		newOpts, optErr := validateOptions(*req.Options)
 		if optErr != "" {
@@ -325,6 +383,7 @@ func (s *Service) Update(ctx context.Context, pollID, userID string, req UpdateP
 			if voteCount > 0 {
 				return nil, ErrOptionsLockedByVote
 			}
+			origOptions = doc.Options
 			doc.Options = newOpts
 			set["options"] = newOpts
 			optionsChanged = true
@@ -343,11 +402,25 @@ func (s *Service) Update(ctx context.Context, pollID, userID string, req UpdateP
 		update["$unset"] = unset
 	}
 
-	if _, err := s.polls.UpdateOne(ctx, bson.M{"_id": doc.ID, "owner_id": doc.OwnerID}, update); err != nil {
+	updRes, err := s.polls.UpdateOne(ctx, bson.M{"_id": doc.ID, "owner_id": doc.OwnerID}, update)
+	if err != nil {
 		return nil, fmt.Errorf("update poll: %w", err)
+	}
+	if updRes.MatchedCount == 0 {
+		return nil, ErrPollNotFound
 	}
 
 	if optionsChanged {
+		// A vote may have landed between the zero-vote check above and this
+		// write. Option IDs are positional, so accepting the edit now would
+		// silently reinterpret that vote. Roll the options back and rebuild
+		// the cache authoritatively (including the slipped-in vote).
+		if vc, cerr := s.votes.CountDocuments(ctx, bson.M{"poll_id": doc.ID}); cerr == nil && vc > 0 {
+			_, _ = s.polls.UpdateOne(ctx, bson.M{"_id": doc.ID, "owner_id": doc.OwnerID}, bson.M{"$set": bson.M{"options": origOptions}})
+			doc.Options = origOptions
+			_, _ = s.HydrateAfterVote(ctx, doc)
+			return nil, ErrOptionsLockedByVote
+		}
 		if err := s.cache.InitPoll(ctx, doc); err != nil {
 			slog.Warn("reinit_poll_redis_failed", "poll_id", pollID, "err", err)
 		}
@@ -447,9 +520,16 @@ func (s *Service) BuildResponse(doc *Poll, snap *CountsSnapshot, isOwner, hasVot
 		totalVotes = 0
 	}
 
+	// Only disclose owner_id to the owner: public responses otherwise leak a
+	// stable target identifier for impersonation/phishing.
+	ownerIDStr := ""
+	if isOwner {
+		ownerIDStr = doc.OwnerID.Hex()
+	}
+
 	return &PollResponse{
 		ID:                    doc.ID.Hex(),
-		OwnerID:               doc.OwnerID.Hex(),
+		OwnerID:               ownerIDStr,
 		Question:              doc.Question,
 		Description:           doc.Description,
 		Options:               optionsOut,
@@ -523,6 +603,9 @@ func (s *Service) HasVoted(ctx context.Context, pollID, voterKey string) bool {
 }
 
 func (s *Service) lookupVoteChoice(ctx context.Context, pollOID primitive.ObjectID, voterKey string) (bool, string) {
+	if optID, found, warm, err := s.cache.GetVoteChoice(ctx, pollOID.Hex(), voterKey); err == nil && warm {
+		return found, optID
+	}
 	var record struct {
 		OptionID string `bson:"option_id"`
 	}
@@ -572,16 +655,25 @@ func (s *Service) loadCountsFromMongo(ctx context.Context, doc *Poll) (*CountsSn
 	}, nil
 }
 
-func (s *Service) loadVotersFromMongo(ctx context.Context, pollOID primitive.ObjectID) ([]string, error) {
-	raw, err := s.votes.Distinct(ctx, "voter_key", bson.M{"poll_id": pollOID})
+func (s *Service) loadChoicesFromMongo(ctx context.Context, pollOID primitive.ObjectID) (map[string]string, error) {
+	opts := options.Find().SetProjection(bson.M{"voter_key": 1, "option_id": 1, "_id": 0})
+	cursor, err := s.votes.Find(ctx, bson.M{"poll_id": pollOID}, opts)
 	if err != nil {
-		return nil, fmt.Errorf("load voter keys: %w", err)
+		return nil, fmt.Errorf("load voter choices: %w", err)
 	}
-	voters := make([]string, 0, len(raw))
-	for _, item := range raw {
-		if s, ok := item.(string); ok && s != "" {
-			voters = append(voters, s)
+	defer cursor.Close(ctx)
+	var rows []struct {
+		VoterKey string `bson:"voter_key"`
+		OptionID string `bson:"option_id"`
+	}
+	if err := cursor.All(ctx, &rows); err != nil {
+		return nil, fmt.Errorf("decode voter choices: %w", err)
+	}
+	choices := make(map[string]string, len(rows))
+	for _, row := range rows {
+		if row.VoterKey != "" {
+			choices[row.VoterKey] = row.OptionID
 		}
 	}
-	return voters, nil
+	return choices, nil
 }

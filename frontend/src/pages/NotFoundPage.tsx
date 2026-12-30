@@ -7,7 +7,7 @@ export function NotFoundPage() {
   return (
     <Layout narrow>
       <div className="py-16 text-center">
-        <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#64748B]">
+        <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#475569]">
           Error 404
         </p>
         <h1 className="mt-2 font-display text-3xl font-extrabold text-[#312E81]">

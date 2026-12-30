@@ -1,4 +1,4 @@
-import { apiFetch } from './client';
+import { apiFetch, setVoterToken } from './client';
 import type {
   CreatePollInput,
   Poll,
@@ -8,6 +8,7 @@ import type {
 
 interface PollEnvelope {
   poll: Poll;
+  voter_token?: string;
 }
 
 interface PollsEnvelope {
@@ -61,5 +62,8 @@ export async function castVote(pollId: string, optionId: string): Promise<Poll> 
       body: JSON.stringify({ option_id: optionId }),
     },
   );
+  if (data.voter_token) {
+    setVoterToken(data.voter_token);
+  }
   return data.poll;
 }

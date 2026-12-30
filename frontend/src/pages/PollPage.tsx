@@ -27,7 +27,6 @@ import type { Poll, RealtimeEvent } from '../types/api';
 import {
   buildPublicShareUrl,
   formatCountdown,
-  formatDateTime,
   formatRelativeTime,
   formatVoteCount,
 } from '../utils/format';
@@ -56,26 +55,32 @@ export function PollPage() {
   const [flashOptionId, setFlashOptionId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
 
-  const [shareOpen, setShareOpen] = useState(justCreated);
+  const [shareOpen, setShareOpen] = useState(false);
   const [copiedInline, setCopiedInline] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [ownerBusy, setOwnerBusy] = useState(false);
 
   const versionRef = useRef(0);
   const flashTimerRef = useRef<number | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+  const fetchSeqRef = useRef(0);
+  const justCreatedConsumedRef = useRef(false);
 
   useDocumentTitle(poll ? poll.question : 'Live poll');
 
   const fetchPollState = useCallback(async () => {
     if (!id) return;
+    const mySeq = ++fetchSeqRef.current;
     try {
       const data = await pollsApi.getPoll(id);
+      if (mySeq !== fetchSeqRef.current) return;
       setPoll(data);
       versionRef.current = Math.max(versionRef.current, data.version);
       setLastUpdatedAt(data.updated_at);
       setNotFound(false);
       setError(null);
     } catch (err) {
+      if (mySeq !== fetchSeqRef.current) return;
       if (err instanceof ApiError && (err.status === 404 || err.status === 400)) {
         setNotFound(true);
       } else {
@@ -84,9 +89,18 @@ export function PollPage() {
         );
       }
     } finally {
-      setLoading(false);
+      if (mySeq === fetchSeqRef.current) setLoading(false);
     }
   }, [id]);
+
+  // Consume the just-created navigation state exactly once (survives neither
+  // reload nor remount) and never auto-open Share for draft polls.
+  useEffect(() => {
+    if (!justCreated || justCreatedConsumedRef.current || !poll) return;
+    justCreatedConsumedRef.current = true;
+    if (poll.status !== 'draft') setShareOpen(true);
+    navigate(location.pathname, { replace: true, state: {} });
+  }, [justCreated, poll, navigate, location.pathname]);
 
   useEffect(() => {
     setLoading(true);
@@ -109,23 +123,41 @@ export function PollPage() {
   }, []);
 
   // Automatically close the UI at the exact moment expires_at passes.
+  // Re-arms if the browser timer fires early due to the ~24.8-day clamp.
   useEffect(() => {
     if (!poll || poll.status !== 'open' || !poll.expires_at) return;
-    const msLeft = new Date(poll.expires_at).getTime() - Date.now();
-    if (msLeft <= 0) {
-      void fetchPollState();
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      void fetchPollState();
-    }, Math.min(msLeft + 150, 2_147_483_647));
-    return () => window.clearTimeout(timer);
+    const expiresAt = poll.expires_at;
+    let timer = 0;
+    let alive = true;
+    const schedule = () => {
+      const msLeft = new Date(expiresAt).getTime() - Date.now();
+      if (msLeft <= 0) {
+        void fetchPollState();
+        return;
+      }
+      timer = window.setTimeout(() => {
+        if (!alive) return;
+        if (new Date(expiresAt).getTime() - Date.now() <= 150) {
+          void fetchPollState();
+        } else {
+          schedule();
+        }
+      }, Math.min(msLeft + 150, 2_147_483_647));
+    };
+    schedule();
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
   }, [poll?.id, poll?.status, poll?.expires_at, fetchPollState]);
 
   useEffect(() => {
     return () => {
       if (flashTimerRef.current !== null) {
         window.clearTimeout(flashTimerRef.current);
+      }
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
       }
     };
   }, []);
@@ -254,7 +286,8 @@ export function PollPage() {
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopiedInline(true);
-      window.setTimeout(() => setCopiedInline(false), 2000);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopiedInline(false), 2000);
     } catch {
       setShareOpen(true);
     }
@@ -327,19 +360,53 @@ export function PollPage() {
     );
   }
 
+  if (!poll && error) {
+    return (
+      <Layout narrow>
+        <div className="rounded-2xl border border-[#E0E7FF] bg-white p-8 text-center shadow-soft">
+          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[#475569]">
+            Failed to load
+          </p>
+          <h1 className="mt-2 font-display text-2xl font-bold text-[#312E81]">
+            We couldn&apos;t load this poll
+          </h1>
+          <p className="mt-2 text-sm text-[#475569]">{error}</p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setLoading(true);
+                setError(null);
+                void fetchPollState();
+              }}
+              className="inline-flex rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+            >
+              Retry
+            </button>
+            <Link
+              to="/"
+              className="inline-flex rounded-xl border border-[#E0E7FF] bg-white px-5 py-2.5 text-sm font-semibold text-[#312E81] transition hover:bg-[#F5F3FF]"
+            >
+              Go home
+            </Link>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
+
   if (notFound || !poll) {
     return (
       <Layout narrow>
         <div className="rounded-2xl border border-[#E0E7FF] bg-white p-8 text-center shadow-soft">
-          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[#475569]">
             404 · Not found
           </p>
           <h1 className="mt-2 font-display text-2xl font-bold text-[#312E81]">
             We couldn&apos;t find this poll
           </h1>
           <p className="mt-2 text-sm text-[#475569]">
-            {error ||
-              'The link may be incorrect, expired, or the poll may still be a private draft.'}
+            The link may be incorrect, expired, or the poll may still be a private draft.
           </p>
           <Link
             to="/"
@@ -419,7 +486,7 @@ export function PollPage() {
               disabled={ownerBusy}
               onClick={() => setDeleteOpen(true)}
               aria-label="Delete poll"
-              className="rounded-lg border border-[#E0E7FF] bg-white p-1.5 text-[#64748B] transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+              className="rounded-lg border border-[#E0E7FF] bg-white p-1.5 text-[#475569] transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -459,12 +526,7 @@ export function PollPage() {
         {poll.status === 'closed' ? (
           <div className="mt-6 flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-700">
             <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>
-              This poll is closed and no longer accepting votes.
-              {poll.expires_at
-                ? ` Closed ${formatDateTime(poll.expires_at)}.`
-                : ''}
-            </span>
+            <span>This poll is closed and no longer accepting votes.</span>
           </div>
         ) : null}
 
@@ -539,7 +601,7 @@ export function PollPage() {
         {/* Results section */}
         <section className="mt-8 border-t border-[#E0E7FF] pt-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-sm font-bold uppercase tracking-wider text-[#64748B]">
+            <h2 className="font-display text-sm font-bold uppercase tracking-wider text-[#475569]">
               {poll.status === 'closed' ? 'Final results' : 'Live results'}
             </h2>
             <div className="flex items-center gap-3 font-mono text-xs tabular-nums text-[#475569]">
@@ -549,7 +611,7 @@ export function PollPage() {
                 </span>
               ) : null}
               {lastUpdatedAt ? (
-                <span className="text-[#64748B]">
+                <span className="text-[#475569]">
                   Updated {formatRelativeTime(lastUpdatedAt)}
                 </span>
               ) : null}
@@ -565,7 +627,7 @@ export function PollPage() {
                 flashOptionId={flashOptionId}
               />
               {poll.total_votes === 0 && poll.status === 'open' ? (
-                <p className="mt-3 text-center text-xs text-[#64748B]">
+                <p className="mt-3 text-center text-xs text-[#475569]">
                   Waiting for the first vote — bars will animate here live.
                 </p>
               ) : null}
@@ -591,7 +653,7 @@ export function PollPage() {
       {poll.status !== 'draft' ? (
         <section className="mt-5 flex flex-col gap-3 rounded-2xl border border-[#E0E7FF] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
               Share this poll
             </p>
             <p className="truncate font-mono text-xs text-[#312E81]">

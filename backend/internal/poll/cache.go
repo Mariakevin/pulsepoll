@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strconv"
 	"time"
@@ -11,7 +12,10 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+var ErrStaleHydrate = errors.New("stale hydration: lock superseded")
+
 func countsKey(pollID string) string  { return "poll:" + pollID + ":counts" }
+func choicesKey(pollID string) string { return "poll:" + pollID + ":choices" }
 func votersKey(pollID string) string  { return "poll:" + pollID + ":voters" }
 func readyKey(pollID string) string   { return "poll:" + pollID + ":ready" }
 func versionKey(pollID string) string { return "poll:" + pollID + ":version" }
@@ -20,8 +24,9 @@ func lockKey(pollID string) string    { return "poll:" + pollID + ":lock" }
 // atomicVoteScript updates Redis vote tracking, counts, version, and TTLs atomically.
 // It refuses to double-increment if the voter key is already in the voters set.
 // Return format:
-//   {0} if cache is not hydrated (caller should re-hydrate from MongoDB)
-//   {1, version, opt1, count1, opt2, count2, ...} on success
+//
+//	{0} if cache is not hydrated (caller should re-hydrate from MongoDB)
+//	{1, version, opt1, count1, opt2, count2, ...} on success
 var atomicVoteScript = redis.NewScript(`
 if redis.call("EXISTS", KEYS[1]) == 0 then
     return {0}
@@ -29,6 +34,7 @@ end
 local added = redis.call("SADD", KEYS[3], ARGV[2])
 if added == 1 then
     redis.call("HINCRBY", KEYS[2], ARGV[1], 1)
+    redis.call("HSET", KEYS[5], ARGV[2], ARGV[1])
 end
 local ver = redis.call("INCR", KEYS[4])
 local ttl = tonumber(ARGV[3])
@@ -36,12 +42,29 @@ redis.call("EXPIRE", KEYS[1], ttl)
 redis.call("EXPIRE", KEYS[2], ttl)
 redis.call("EXPIRE", KEYS[3], ttl)
 redis.call("EXPIRE", KEYS[4], ttl)
+redis.call("EXPIRE", KEYS[5], ttl)
 local all = redis.call("HGETALL", KEYS[2])
 local out = {1, ver}
 for i = 1, #all do
     out[#out + 1] = all[i]
 end
 return out
+`)
+
+// seedVersionScript monotonically seeds the version counter to at least the
+// hydrated vote total, but only while the caller still holds the hydrate lock.
+var seedVersionScript = redis.NewScript(`
+if redis.call("GET", KEYS[2]) ~= ARGV[2] then
+    return -1
+end
+local cur = tonumber(redis.call("GET", KEYS[1]) or "0")
+local want = tonumber(ARGV[1])
+if want > cur then
+    redis.call("SET", KEYS[1], want)
+    cur = want
+end
+redis.call("EXPIRE", KEYS[1], ARGV[3])
+return cur
 `)
 
 var releaseLockScript = redis.NewScript(`
@@ -80,8 +103,8 @@ type CountsSnapshot struct {
 // InitPoll initializes an empty newly created poll in Redis.
 func (c *Cache) InitPoll(ctx context.Context, poll *Poll) error {
 	id := poll.ID.Hex()
-	pipe := c.rdb.Pipeline()
-	pipe.Del(ctx, countsKey(id), votersKey(id), readyKey(id), versionKey(id))
+	pipe := c.rdb.TxPipeline()
+	pipe.Del(ctx, countsKey(id), votersKey(id), choicesKey(id), readyKey(id), versionKey(id))
 	fields := make(map[string]any, len(poll.Options))
 	for _, opt := range poll.Options {
 		fields[opt.ID] = 0
@@ -121,9 +144,18 @@ func (c *Cache) ReadWarmSnapshot(ctx context.Context, poll *Poll) (*CountsSnapsh
 	}, true, nil
 }
 
-// Hydrate writes authoritative counts and voter keys from MongoDB into Redis under a short lock.
-func (c *Cache) Hydrate(ctx context.Context, poll *Poll, counts map[string]int64, voterKeys []string) (int64, error) {
+// Hydrate writes authoritative counts, voter keys, and choices from MongoDB
+// into Redis atomically (TxPipeline), fenced by the hydrate lock token: if the
+// lock was superseded while this hydrator was reading MongoDB, the write is
+// aborted instead of overwriting a newer snapshot.
+func (c *Cache) Hydrate(ctx context.Context, poll *Poll, counts map[string]int64, voterKeys []string, choices map[string]string, lockToken string) (int64, error) {
 	id := poll.ID.Hex()
+	if lockToken != "" {
+		got, err := c.rdb.Get(ctx, lockKey(id)).Result()
+		if err != nil || got != lockToken {
+			return 0, ErrStaleHydrate
+		}
+	}
 	var total int64
 	hashFields := make(map[string]any, len(poll.Options))
 	for _, opt := range poll.Options {
@@ -132,27 +164,46 @@ func (c *Cache) Hydrate(ctx context.Context, poll *Poll, counts map[string]int64
 		total += v
 	}
 
-	pipe := c.rdb.Pipeline()
-	pipe.Del(ctx, countsKey(id), votersKey(id))
+	pipe := c.rdb.TxPipeline()
+	pipe.Del(ctx, countsKey(id), votersKey(id), choicesKey(id))
 	if len(hashFields) > 0 {
 		pipe.HSet(ctx, countsKey(id), hashFields)
 		pipe.Expire(ctx, countsKey(id), c.ttl)
 	}
-	if len(voterKeys) > 0 {
-		members := make([]any, len(voterKeys))
-		for i, vk := range voterKeys {
-			members[i] = vk
+	for start := 0; start < len(voterKeys); start += 500 {
+		end := start + 500
+		if end > len(voterKeys) {
+			end = len(voterKeys)
+		}
+		members := make([]any, 0, end-start)
+		for _, vk := range voterKeys[start:end] {
+			members = append(members, vk)
 		}
 		pipe.SAdd(ctx, votersKey(id), members...)
+	}
+	if len(voterKeys) > 0 {
 		pipe.Expire(ctx, votersKey(id), c.ttl)
 	}
-	verCmd := pipe.Incr(ctx, versionKey(id))
-	pipe.Expire(ctx, versionKey(id), c.ttl)
+	if len(choices) > 0 {
+		fields := make(map[string]any, len(choices))
+		for vk, optID := range choices {
+			fields[vk] = optID
+		}
+		pipe.HSet(ctx, choicesKey(id), fields)
+		pipe.Expire(ctx, choicesKey(id), c.ttl)
+	}
 	pipe.Set(ctx, readyKey(id), "1", c.ttl)
 	if _, err := pipe.Exec(ctx); err != nil {
 		return 0, err
 	}
-	return verCmd.Val(), nil
+	ver, err := seedVersionScript.Run(ctx, c.rdb, []string{versionKey(id), lockKey(id)}, total, lockToken, int64(c.ttl.Seconds())).Int64()
+	if err != nil {
+		return 0, err
+	}
+	if ver < 0 {
+		return 0, ErrStaleHydrate
+	}
+	return ver, nil
 }
 
 // AcquireHydrateLock takes a short-lived Redis lock to avoid stampeding MongoDB on cache miss.
@@ -174,7 +225,9 @@ func (c *Cache) ReleaseHydrateLock(ctx context.Context, pollID, token string) {
 	if token == "" {
 		return
 	}
-	_ = releaseLockScript.Run(ctx, c.rdb, []string{lockKey(pollID)}, token).Err()
+	releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+	defer cancel()
+	_ = releaseLockScript.Run(releaseCtx, c.rdb, []string{lockKey(pollID)}, token).Err()
 }
 
 // HasVoter checks whether voterKey is in the warm Redis voters set.
@@ -200,7 +253,7 @@ func (c *Cache) ApplyVoteAtomic(ctx context.Context, poll *Poll, voterKey, optio
 	res, err := atomicVoteScript.Run(
 		ctx,
 		c.rdb,
-		[]string{readyKey(id), countsKey(id), votersKey(id), versionKey(id)},
+		[]string{readyKey(id), countsKey(id), votersKey(id), versionKey(id), choicesKey(id)},
 		optionID,
 		voterKey,
 		ttlSec,
@@ -235,11 +288,35 @@ func (c *Cache) ApplyVoteAtomic(ctx context.Context, poll *Poll, voterKey, optio
 	}, true, nil
 }
 
+// GetVoteChoice returns the recorded option for a voter from the warm cache.
+// Returns (optionID, found, cacheWarm, error).
+func (c *Cache) GetVoteChoice(ctx context.Context, pollID, voterKey string) (string, bool, bool, error) {
+	pipe := c.rdb.Pipeline()
+	readyCmd := pipe.Exists(ctx, readyKey(pollID))
+	choiceCmd := pipe.HGet(ctx, choicesKey(pollID), voterKey)
+	if _, err := pipe.Exec(ctx); err != nil {
+		return "", false, false, err
+	}
+	if readyCmd.Val() == 0 {
+		return "", false, false, nil
+	}
+	optID := choiceCmd.Val()
+	if optID == "" {
+		return "", false, true, nil
+	}
+	return optID, true, true, nil
+}
+
 // BumpVersion increments the poll's monotonic version counter for non-vote mutations.
 func (c *Cache) BumpVersion(ctx context.Context, pollID string) int64 {
 	ver, err := c.rdb.Incr(ctx, versionKey(pollID)).Result()
 	if err != nil {
-		return time.Now().UnixMilli()
+		// Never substitute a timestamp: that mixes version domains and breaks
+		// client monotonicity guards. Fall back to the last known value.
+		if cur, gerr := c.rdb.Get(ctx, versionKey(pollID)).Int64(); gerr == nil {
+			return cur
+		}
+		return 0
 	}
 	_ = c.rdb.Expire(ctx, versionKey(pollID), c.ttl).Err()
 	return ver
@@ -247,7 +324,7 @@ func (c *Cache) BumpVersion(ctx context.Context, pollID string) int64 {
 
 // Delete removes all cached Redis keys for a deleted poll.
 func (c *Cache) Delete(ctx context.Context, pollID string) error {
-	return c.rdb.Del(ctx, countsKey(pollID), votersKey(pollID), readyKey(pollID), versionKey(pollID), lockKey(pollID)).Err()
+	return c.rdb.Del(ctx, countsKey(pollID), votersKey(pollID), choicesKey(pollID), readyKey(pollID), versionKey(pollID), lockKey(pollID)).Err()
 }
 
 func normalizeCounts(options []Option, raw map[string]string) (map[string]int64, int64) {

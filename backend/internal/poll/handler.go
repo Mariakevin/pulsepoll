@@ -12,8 +12,8 @@ import (
 
 // Handler exposes HTTP endpoints for poll management and public viewing.
 type Handler struct {
-	service     *Service
-	voterKeyFn  func(c *gin.Context) string
+	service    *Service
+	voterKeyFn func(c *gin.Context) string
 }
 
 // NewHandler creates a poll Handler.

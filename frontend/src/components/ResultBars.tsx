@@ -52,29 +52,33 @@ export function ResultBars({
               <div className="flex min-w-0 items-center gap-2">
                 {isVoted ? (
                   <span
+                    aria-hidden="true"
                     className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white"
-                    title="Your vote"
                   >
                     <Check className="h-3 w-3 stroke-[3]" aria-hidden="true" />
                   </span>
                 ) : null}
                 <span className="break-words text-sm font-semibold text-[#312E81]">
                   {opt.text}
+                  {isVoted ? <span className="sr-only"> (your vote)</span> : null}
+                  {isLeader && !isVoted && totalVotes > 0 ? (
+                    <span className="sr-only"> (leading)</span>
+                  ) : null}
                 </span>
                 {isVoted ? (
-                  <span className="hidden shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 sm:inline-flex">
+                  <span aria-hidden="true" className="hidden shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 sm:inline-flex">
                     Your vote
                   </span>
                 ) : null}
                 {isLeader && !isVoted && totalVotes > 0 ? (
-                  <span className="hidden shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 sm:inline-flex">
+                  <span aria-hidden="true" className="hidden shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 sm:inline-flex">
                     Leading
                   </span>
                 ) : null}
               </div>
 
               <div className="flex shrink-0 items-baseline gap-2.5 font-mono tabular-nums">
-                <span className="text-xs text-[#64748B]">
+                <span className="text-xs text-[#475569]">
                   {formatVoteCount(opt.count)}
                 </span>
                 <span
@@ -106,7 +110,7 @@ export function ResultBars({
                     ? 'bg-gradient-to-r from-indigo-600 to-violet-500'
                     : isLeader
                       ? 'bg-gradient-to-r from-emerald-600 to-emerald-400'
-                      : 'bg-slate-400'
+                      : 'bg-slate-500'
                 }`}
                 style={{ width: `${pct}%` }}
                 aria-hidden="true"

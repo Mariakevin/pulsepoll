@@ -30,6 +30,8 @@ export function LoginPage() {
         ...(!email.trim() ? { email: 'Enter your email address.' } : {}),
         ...(!password ? { password: 'Enter your password.' } : {}),
       });
+      setError('Please fix the highlighted fields below.');
+      document.getElementById(!email.trim() ? 'login-email' : 'login-password')?.focus();
       return;
     }
 
@@ -90,15 +92,20 @@ export function LoginPage() {
             </label>
             <input
               id="login-email"
+              aria-invalid={Boolean(fields.email)}
+              aria-describedby={fields.email ? 'login-email-error' : undefined}
               type="email"
               autoComplete="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (fields.email) setFields((prev) => ({ ...prev, email: '' }));
+              }}
               placeholder="you@example.com"
-              className="mt-1.5 w-full rounded-xl border border-[#E0E7FF] bg-[#EEF2FF] px-3.5 py-2.5 text-sm text-[#312E81] placeholder-[#94A3B8] focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
+              className="mt-1.5 w-full rounded-xl border border-[#E0E7FF] bg-[#EEF2FF] px-3.5 py-2.5 text-sm text-[#312E81] placeholder-[#475569] focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
             />
             {fields.email ? (
-              <p className="mt-1 text-xs font-medium text-red-600">
+              <p id="login-email-error" className="mt-1 text-xs font-medium text-red-600">
                 {fields.email}
               </p>
             ) : null}
@@ -114,18 +121,23 @@ export function LoginPage() {
             <div className="relative mt-1.5">
               <input
                 id="login-password"
+                aria-invalid={Boolean(fields.password)}
+                aria-describedby={fields.password ? 'login-password-error' : undefined}
                 type={showPw ? 'text' : 'password'}
                 autoComplete="current-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (fields.password) setFields((prev) => ({ ...prev, password: '' }));
+                }}
                 placeholder="Enter your password"
-                className="w-full rounded-xl border border-[#E0E7FF] bg-[#EEF2FF] px-3.5 py-2.5 pr-10 text-sm text-[#312E81] placeholder-[#94A3B8] focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
+                className="w-full rounded-xl border border-[#E0E7FF] bg-[#EEF2FF] px-3.5 py-2.5 pr-10 text-sm text-[#312E81] placeholder-[#475569] focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
               />
               <button
                 type="button"
                 onClick={() => setShowPw((v) => !v)}
                 aria-label={showPw ? 'Hide password' : 'Show password'}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#64748B] hover:text-[#312E81]"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#475569] hover:text-[#312E81]"
               >
                 {showPw ? (
                   <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -135,7 +147,7 @@ export function LoginPage() {
               </button>
             </div>
             {fields.password ? (
-              <p className="mt-1 text-xs font-medium text-red-600">
+              <p id="login-password-error" className="mt-1 text-xs font-medium text-red-600">
                 {fields.password}
               </p>
             ) : null}

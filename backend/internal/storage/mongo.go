@@ -8,6 +8,7 @@ import (
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+	"go.mongodb.org/mongo-driver/mongo/readpref"
 )
 
 // Mongo wraps a MongoDB client and database handle.
@@ -31,7 +32,7 @@ func NewMongo(ctx context.Context, uri, dbName string) (*Mongo, error) {
 
 	pingCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	if err := client.Ping(pingCtx, nil); err != nil {
+	if err := client.Ping(pingCtx, readpref.Primary()); err != nil {
 		_ = client.Disconnect(context.Background())
 		return nil, fmt.Errorf("ping mongodb: %w", err)
 	}
@@ -99,7 +100,7 @@ func (m *Mongo) ensureIndexes(ctx context.Context) error {
 
 // Ping verifies MongoDB connectivity.
 func (m *Mongo) Ping(ctx context.Context) error {
-	return m.Client.Ping(ctx, nil)
+	return m.Client.Ping(ctx, readpref.Primary())
 }
 
 // Close disconnects the MongoDB client cleanly.

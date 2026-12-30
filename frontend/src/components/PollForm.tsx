@@ -63,6 +63,7 @@ export function PollForm({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setFormError(null);
 
     const clientErrors = validatePollFormClient({
@@ -71,9 +72,22 @@ export function PollForm({
       options,
       expiresAtLocal,
       skipOptionsCheck: optionsLocked,
+      allowPastExpiresAt:
+        expiresAtLocal !== '' && expiresAtLocal === initialValues.expiresAtLocal,
     });
     if (Object.keys(clientErrors).length > 0) {
       setFieldErrors(clientErrors);
+      setFormError('Please fix the highlighted fields below.');
+      const fieldDomId: Record<string, string> = {
+        question: 'poll-question',
+        description: 'poll-description',
+        options: 'poll-option-1',
+        expires_at: 'poll-expires',
+      };
+      const firstInvalid = Object.keys(clientErrors)[0];
+      if (firstInvalid && fieldDomId[firstInvalid]) {
+        document.getElementById(fieldDomId[firstInvalid])?.focus();
+      }
       return;
     }
 
@@ -126,12 +140,15 @@ export function PollForm({
           >
             Question <span className="text-red-500">*</span>
           </label>
-          <span className="font-mono text-xs text-[#64748B]">
+          <span className="font-mono text-xs text-[#475569]">
             {question.trim().length}/200
           </span>
         </div>
         <input
           id="poll-question"
+          aria-required="true"
+          aria-invalid={Boolean(fieldErrors.question)}
+          aria-describedby={fieldErrors.question ? 'poll-question-error' : undefined}
           type="text"
           value={question}
           onChange={(e) => {
@@ -142,14 +159,14 @@ export function PollForm({
           }}
           maxLength={200}
           placeholder="Which feature should we ship next?"
-          className={`mt-1.5 w-full rounded-xl border bg-[#EEF2FF] px-4 py-3 text-base text-[#312E81] placeholder-[#94A3B8] transition focus:bg-white focus:outline-none focus:ring-2 ${
+          className={`mt-1.5 w-full rounded-xl border bg-[#EEF2FF] px-4 py-3 text-base text-[#312E81] placeholder-[#475569] transition focus:bg-white focus:outline-none focus:ring-2 ${
             fieldErrors.question
               ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
               : 'border-[#E0E7FF] focus:border-indigo-600 focus:ring-indigo-100'
           }`}
         />
         {fieldErrors.question ? (
-          <p className="mt-1.5 text-xs font-medium text-red-600">
+          <p id="poll-question-error" className="mt-1.5 text-xs font-medium text-red-600">
             {fieldErrors.question}
           </p>
         ) : null}
@@ -163,23 +180,30 @@ export function PollForm({
             className="text-sm font-semibold text-[#312E81]"
           >
             Description{' '}
-            <span className="font-normal text-[#64748B]">(optional)</span>
+            <span className="font-normal text-[#475569]">(optional)</span>
           </label>
-          <span className="font-mono text-xs text-[#64748B]">
+          <span className="font-mono text-xs text-[#475569]">
             {description.trim().length}/600
           </span>
         </div>
         <textarea
           id="poll-description"
+          aria-invalid={Boolean(fieldErrors.description)}
+          aria-describedby={fieldErrors.description ? 'poll-description-error' : undefined}
           rows={2}
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={(e) => {
+            setDescription(e.target.value);
+            if (fieldErrors.description) {
+              setFieldErrors((prev) => ({ ...prev, description: '' }));
+            }
+          }}
           maxLength={600}
           placeholder="Add brief context for voters..."
-          className="mt-1.5 w-full resize-none rounded-xl border border-[#E0E7FF] bg-[#EEF2FF] px-4 py-2.5 text-sm text-[#312E81] placeholder-[#94A3B8] transition focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
+          className="mt-1.5 w-full resize-none rounded-xl border border-[#E0E7FF] bg-[#EEF2FF] px-4 py-2.5 text-sm text-[#312E81] placeholder-[#475569] transition focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
         />
         {fieldErrors.description ? (
-          <p className="mt-1.5 text-xs font-medium text-red-600">
+          <p id="poll-description-error" className="mt-1.5 text-xs font-medium text-red-600">
             {fieldErrors.description}
           </p>
         ) : null}
@@ -190,7 +214,7 @@ export function PollForm({
         <div className="flex items-center justify-between">
           <span className="text-sm font-semibold text-[#312E81]">
             Options <span className="text-red-500">*</span>{' '}
-            <span className="font-normal text-[#64748B]">(2 to 6)</span>
+            <span className="font-normal text-[#475569]">(2 to 6)</span>
           </span>
           {optionsLocked ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800">
@@ -207,6 +231,10 @@ export function PollForm({
                 {idx + 1}
               </span>
               <input
+                id={idx === 0 ? 'poll-option-1' : undefined}
+                aria-required="true"
+                aria-invalid={Boolean(fieldErrors.options)}
+                aria-describedby={fieldErrors.options ? 'poll-options-error' : undefined}
                 type="text"
                 value={opt}
                 disabled={optionsLocked}
@@ -214,14 +242,14 @@ export function PollForm({
                 maxLength={100}
                 placeholder={`Option ${idx + 1}`}
                 aria-label={`Option ${idx + 1}`}
-                className="min-w-0 flex-1 rounded-xl border border-[#E0E7FF] bg-[#EEF2FF] px-3.5 py-2.5 text-sm text-[#312E81] placeholder-[#94A3B8] transition focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100 disabled:cursor-not-allowed disabled:opacity-65"
+                className="min-w-0 flex-1 rounded-xl border border-[#E0E7FF] bg-[#EEF2FF] px-3.5 py-2.5 text-sm text-[#312E81] placeholder-[#475569] transition focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100 disabled:cursor-not-allowed disabled:opacity-65"
               />
               {!optionsLocked && options.length > 2 ? (
                 <button
                   type="button"
                   onClick={() => removeOption(idx)}
                   aria-label={`Remove option ${idx + 1}`}
-                  className="rounded-lg p-2 text-[#64748B] transition hover:bg-red-50 hover:text-red-600"
+                  className="rounded-lg p-2 text-[#475569] transition hover:bg-red-50 hover:text-red-600"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -231,7 +259,7 @@ export function PollForm({
         </div>
 
         {fieldErrors.options ? (
-          <p className="mt-1.5 text-xs font-medium text-red-600">
+          <p id="poll-options-error" className="mt-1.5 text-xs font-medium text-red-600">
             {fieldErrors.options}
           </p>
         ) : null}
@@ -256,10 +284,12 @@ export function PollForm({
             className="text-sm font-semibold text-[#312E81]"
           >
             Closing date{' '}
-            <span className="font-normal text-[#64748B]">(optional)</span>
+            <span className="font-normal text-[#475569]">(optional)</span>
           </label>
           <input
             id="poll-expires"
+            aria-invalid={Boolean(fieldErrors.expires_at)}
+            aria-describedby={fieldErrors.expires_at ? 'poll-expires-error' : undefined}
             type="datetime-local"
             value={expiresAtLocal}
             onChange={(e) => {
@@ -274,13 +304,13 @@ export function PollForm({
             <button
               type="button"
               onClick={() => setExpiresAtLocal('')}
-              className="mt-1 text-xs font-medium text-[#64748B] hover:text-[#312E81]"
+              className="mt-1 text-xs font-medium text-[#475569] hover:text-[#312E81]"
             >
               Clear closing date
             </button>
           ) : null}
           {fieldErrors.expires_at ? (
-            <p className="mt-1 text-xs font-medium text-red-600">
+            <p id="poll-expires-error" className="mt-1 text-xs font-medium text-red-600">
               {fieldErrors.expires_at}
             </p>
           ) : null}
@@ -331,10 +361,11 @@ export function PollForm({
             <button
               type="button"
               onClick={() => setStatus('open')}
+              aria-pressed={status === 'open'}
               className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
                 status === 'open'
                   ? 'bg-white text-[#312E81] shadow-soft'
-                  : 'text-[#64748B] hover:text-[#312E81]'
+                  : 'text-[#475569] hover:text-[#312E81]'
               }`}
             >
               Publish immediately
@@ -342,10 +373,11 @@ export function PollForm({
             <button
               type="button"
               onClick={() => setStatus('draft')}
+              aria-pressed={status === 'draft'}
               className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
                 status === 'draft'
                   ? 'bg-white text-[#312E81] shadow-soft'
-                  : 'text-[#64748B] hover:text-[#312E81]'
+                  : 'text-[#475569] hover:text-[#312E81]'
               }`}
             >
               Save as draft
@@ -360,10 +392,11 @@ export function PollForm({
               <button
                 type="button"
                 onClick={() => setStatus('draft')}
+              aria-pressed={status === 'draft'}
                 className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
                   status === 'draft'
                     ? 'bg-white text-[#312E81] shadow-soft'
-                    : 'text-[#64748B] hover:text-[#312E81]'
+                    : 'text-[#475569] hover:text-[#312E81]'
                 }`}
               >
                 Draft
@@ -372,10 +405,11 @@ export function PollForm({
             <button
               type="button"
               onClick={() => setStatus('open')}
+              aria-pressed={status === 'open'}
               className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
                 status === 'open'
                   ? 'bg-white text-emerald-700 shadow-soft'
-                  : 'text-[#64748B] hover:text-[#312E81]'
+                  : 'text-[#475569] hover:text-[#312E81]'
               }`}
             >
               Open
@@ -383,10 +417,11 @@ export function PollForm({
             <button
               type="button"
               onClick={() => setStatus('closed')}
+              aria-pressed={status === 'closed'}
               className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
                 status === 'closed'
                   ? 'bg-white text-[#312E81] shadow-soft'
-                  : 'text-[#64748B] hover:text-[#312E81]'
+                  : 'text-[#475569] hover:text-[#312E81]'
               }`}
             >
               Closed

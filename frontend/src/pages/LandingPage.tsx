@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowRight, BarChart3, Link2, Radio, ShieldCheck } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowRight, BarChart3, Link2, Radio, RotateCcw, ShieldCheck } from 'lucide-react';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -11,21 +11,51 @@ const INITIAL_DEMO = [
   { id: 'mongo', label: 'MongoDB persistence', votes: 29 },
 ];
 
+function extractPollId(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const directMatch = trimmed.match(/^[a-fA-F0-9]{24}$/);
+  if (directMatch) return directMatch[0].toLowerCase();
+  const pathMatch = trimmed.match(/\/polls\/([a-fA-F0-9]{24})(?:[/?#]|$)/);
+  if (pathMatch) return pathMatch[1].toLowerCase();
+  return null;
+}
+
 export function LandingPage() {
   useDocumentTitle('Live Polling, Instantly');
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [demoOptions, setDemoOptions] = useState(INITIAL_DEMO);
   const [picked, setPicked] = useState<string | null>(null);
+  const [joinInput, setJoinInput] = useState('');
+  const [joinError, setJoinError] = useState<string | null>(null);
 
   const totalDemo = demoOptions.reduce((sum, item) => sum + item.votes, 0);
 
   const handleDemoVote = (id: string) => {
+    if (picked) return;
     setPicked(id);
     setDemoOptions((prev) =>
       prev.map((opt) =>
         opt.id === id ? { ...opt, votes: opt.votes + 1 } : opt,
       ),
     );
+  };
+
+  const resetDemo = () => {
+    setPicked(null);
+    setDemoOptions(INITIAL_DEMO);
+  };
+
+  const handleJoinSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const pollId = extractPollId(joinInput);
+    if (!pollId) {
+      setJoinError('Paste a full poll link or 24-character poll ID.');
+      return;
+    }
+    setJoinError(null);
+    navigate(`/polls/${pollId}`);
   };
 
   return (
@@ -64,32 +94,72 @@ export function LandingPage() {
             </Link>
             <Link
               to={user ? '/dashboard' : '/login'}
-              className="inline-flex items-center rounded-xl border border-[#C7D2FE] bg-white px-5 py-3 text-sm font-semibold text-[#312E81] transition hover:border-[#C7D2FE] hover:bg-[#FFFFFF]"
+              className="inline-flex items-center rounded-xl border border-[#C7D2FE] bg-white px-5 py-3 text-sm font-semibold text-[#312E81] transition hover:border-indigo-400 hover:bg-[#FFFFFF]"
             >
               {user ? 'Open dashboard' : 'Log in'}
             </Link>
           </div>
+
+          {/* Quick join by link or poll ID */}
+          <form
+            onSubmit={handleJoinSubmit}
+            className="mt-6 max-w-md"
+            noValidate
+          >
+            <label
+              htmlFor="join-poll-input"
+              className="block text-xs font-semibold uppercase tracking-wider text-[#475569]"
+            >
+              Already have a poll link?
+            </label>
+            <div className="mt-1.5 flex items-center gap-2">
+              <input
+                id="join-poll-input"
+                type="text"
+                value={joinInput}
+                onChange={(e) => {
+                  setJoinInput(e.target.value);
+                  if (joinError) setJoinError(null);
+                }}
+                placeholder="Paste poll URL or 24-char ID"
+                className="min-w-0 flex-1 rounded-xl border border-[#C7D2FE] bg-white px-3.5 py-2.5 font-mono text-xs text-[#312E81] placeholder-[#475569] shadow-soft focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+              />
+              <button
+                type="submit"
+                className="shrink-0 rounded-xl bg-[#312E81] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#4338CA]"
+              >
+                Join poll
+              </button>
+            </div>
+            {joinError ? (
+              <p role="alert" className="mt-1.5 text-xs font-medium text-red-600">
+                {joinError}
+              </p>
+            ) : null}
+          </form>
         </div>
 
-        {/* Interactive live preview card */}
+        {/* Interactive local UI preview card */}
         <div className="lg:col-span-5">
           <div className="relative overflow-hidden rounded-3xl border border-[#E0E7FF] bg-white p-6 shadow-lift">
             <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-400" />
             <div className="flex items-center justify-between gap-3">
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-                Interactive preview
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
+                Sample poll · UI preview
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                Live
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
+                Local demo
               </span>
             </div>
 
             <h2 className="mt-3 font-display text-lg font-bold text-[#312E81]">
               What makes a live poll feel truly instant?
             </h2>
-            <p className="mt-1 text-xs text-[#64748B]">
-              Click any option below to simulate a live vote.
+            <p className="mt-1 text-xs text-[#475569]">
+              {picked
+                ? 'Simulated vote recorded (one vote per session, just like real polls).'
+                : 'Pick one option to preview the animated result bars.'}
             </p>
 
             <div className="mt-5 space-y-2.5">
@@ -101,11 +171,12 @@ export function LandingPage() {
                   <button
                     key={opt.id}
                     type="button"
+                    disabled={picked !== null}
                     onClick={() => handleDemoVote(opt.id)}
-                    className={`group relative w-full overflow-hidden rounded-xl border px-3.5 py-3 text-left transition ${
+                    className={`group relative w-full overflow-hidden rounded-xl border px-3.5 py-3 text-left transition disabled:cursor-default ${
                       isSelected
                         ? 'border-indigo-400 ring-1 ring-indigo-100'
-                        : 'border-[#E0E7FF] hover:border-indigo-300'
+                        : 'border-[#E0E7FF] hover:border-indigo-300 disabled:hover:border-[#E0E7FF]'
                     }`}
                   >
                     <span
@@ -128,16 +199,21 @@ export function LandingPage() {
               })}
             </div>
 
-            <div className="mt-4 flex items-center justify-between border-t border-[#E0E7FF] pt-3 text-xs text-[#64748B]">
+            <div className="mt-4 flex items-center justify-between border-t border-[#E0E7FF] pt-3 text-xs text-[#475569]">
               <span className="font-mono tabular-nums">
-                {totalDemo} total votes
+                {totalDemo} sample votes
               </span>
               {picked ? (
-                <span className="font-medium text-emerald-700">
-                  Vote counted · try another
-                </span>
+                <button
+                  type="button"
+                  onClick={resetDemo}
+                  className="inline-flex items-center gap-1 font-semibold text-indigo-700 hover:text-indigo-900"
+                >
+                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                  Reset preview
+                </button>
               ) : (
-                <span>Tap an option to test</span>
+                <span>No account needed to vote</span>
               )}
             </div>
           </div>
@@ -196,10 +272,10 @@ export function LandingPage() {
               <ShieldCheck className="h-4 w-4" aria-hidden="true" />
               Built for real concurrency
             </div>
-            <h2 className="mt-2 font-display text-2xl font-bold tracking-tight">
+            <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white">
               Every layer does real work.
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-slate-300">
+            <p className="mt-2 text-sm leading-relaxed text-indigo-100/90">
               MongoDB enforces durable unique votes per voter identity, Redis
               handles atomic Lua counts, duplicate fast-paths, rate limits, and
               Pub/Sub fan-out, and Go&apos;s Gin server validates every request.

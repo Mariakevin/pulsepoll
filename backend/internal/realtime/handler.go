@@ -53,6 +53,12 @@ func NewHandler(hub *Hub, provider SnapshotProvider, userIDFn func(c *gin.Contex
 	}
 }
 
+// Bounds concurrent SSE streams per instance so vanished/slow clients (or an
+// attacker rotating IPs) cannot accumulate goroutines/connections without limit.
+const maxConcurrentStreams = 256
+
+var streamSemaphore = make(chan struct{}, maxConcurrentStreams)
+
 // StreamEvents handles GET /api/polls/:id/events.
 func (h *Handler) StreamEvents(c *gin.Context) {
 	pollID := c.Param("id")
@@ -63,6 +69,14 @@ func (h *Handler) StreamEvents(c *gin.Context) {
 	voterKey := ""
 	if h.voterKey != nil {
 		voterKey = h.voterKey(c)
+	}
+
+	select {
+	case streamSemaphore <- struct{}{}:
+		defer func() { <-streamSemaphore }()
+	default:
+		httpx.JSONError(c, http.StatusServiceUnavailable, "TOO_MANY_STREAMS", "Too many live streams. Please retry shortly.")
+		return
 	}
 
 	// Verify poll exists and subscribe BEFORE loading the initial snapshot
@@ -96,19 +110,20 @@ func (h *Handler) StreamEvents(c *gin.Context) {
 	}
 
 	initialEvent := Event{
-		Type:       EventSnapshot,
-		PollID:     snap.PollID,
-		Status:     snap.Status,
-		Version:    snap.Version,
-		ExpiresAt:  snap.ExpiresAt,
-		UpdatedAt:  snap.UpdatedAt,
+		Type:      EventSnapshot,
+		PollID:    snap.PollID,
+		Status:    snap.Status,
+		ExpiresAt: snap.ExpiresAt,
+		UpdatedAt: snap.UpdatedAt,
 	}
 	if canViewCounts(snap.Status) {
 		initialEvent.Counts = snap.Counts
 		initialEvent.TotalVotes = snap.TotalVotes
+		initialEvent.Version = snap.Version
 	} else {
 		initialEvent.ResultsHidden = true
 	}
+	lastVersion := initialEvent.Version
 
 	if err := writeSSEEvent(c.Writer, initialEvent); err != nil {
 		return
@@ -117,18 +132,29 @@ func (h *Handler) StreamEvents(c *gin.Context) {
 
 	heartbeat := time.NewTicker(20 * time.Second)
 	defer heartbeat.Stop()
+	// Cap stream lifetime so auth is revalidated on reconnect and stale
+	// streams cannot live forever; EventSource reconnects automatically.
+	lifetime := time.NewTicker(10 * time.Minute)
+	defer lifetime.Stop()
 
 	ctx := c.Request.Context()
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-lifetime.C:
+			return
+		case <-h.hub.Done():
+			return
 		case <-heartbeat.C:
 			if _, err := io.WriteString(c.Writer, ": ping\n\n"); err != nil {
 				return
 			}
 			c.Writer.Flush()
-		case ev := <-eventsCh:
+		case ev, ok := <-eventsCh:
+			if !ok {
+				return
+			}
 			if ev.Type == EventPollUpdated {
 				// Re-check visibility settings after an owner edits the poll.
 				if latest, err := h.provider.GetStreamSnapshot(ctx, pollID, userID, voterKey); err == nil {
@@ -153,8 +179,19 @@ func (h *Handler) StreamEvents(c *gin.Context) {
 			if (outgoing.Type == EventVoteUpdated || outgoing.Type == EventPollUpdated) && !canViewCounts(outgoing.Status) {
 				outgoing.Counts = nil
 				outgoing.TotalVotes = 0
+				outgoing.Version = 0
 				outgoing.LastOptionID = ""
 				outgoing.ResultsHidden = true
+			}
+
+			// Drop out-of-order stale vote events: concurrent voters publish
+			// after their increments without global sequencing, so a staler
+			// event can arrive after a newer one and regress the UI.
+			if ev.Type == EventVoteUpdated && canViewCounts(ev.Status) && ev.Version > 0 {
+				if lastVersion > 0 && ev.Version <= lastVersion {
+					continue
+				}
+				lastVersion = ev.Version
 			}
 
 			if err := writeSSEEvent(c.Writer, outgoing); err != nil {
@@ -162,7 +199,7 @@ func (h *Handler) StreamEvents(c *gin.Context) {
 			}
 			c.Writer.Flush()
 
-			if ev.Type == EventPollDeleted {
+			if ev.Type == EventPollDeleted || ev.Type == EventPollClosed {
 				return
 			}
 		}

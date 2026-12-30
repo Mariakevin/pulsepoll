@@ -8,21 +8,39 @@ import (
 	"github.com/pulsepoll/backend/internal/httpx"
 )
 
-func extractToken(c *gin.Context) string {
+func candidateTokens(c *gin.Context) []string {
+	var out []string
 	if cookie, err := c.Cookie(AuthCookieName); err == nil && cookie != "" {
-		return cookie
+		out = append(out, cookie)
 	}
 	authHeader := strings.TrimSpace(c.GetHeader("Authorization"))
 	if strings.HasPrefix(strings.ToLower(authHeader), "bearer ") {
-		return strings.TrimSpace(authHeader[7:])
+		if bearer := strings.TrimSpace(authHeader[7:]); bearer != "" && (len(out) == 0 || bearer != out[0]) {
+			out = append(out, bearer)
+		}
 	}
-	return ""
+	return out
+}
+
+func verifyAny(tm *TokenManager, c *gin.Context) (*Claims, error) {
+	var lastErr error
+	for _, tok := range candidateTokens(c) {
+		claims, err := tm.Verify(tok)
+		if err == nil {
+			return claims, nil
+		}
+		lastErr = err
+	}
+	if lastErr == nil {
+		lastErr = ErrInvalidToken
+	}
+	return nil, lastErr
 }
 
 // RequireAuth rejects unauthenticated requests with 401.
 func RequireAuth(tm *TokenManager) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		claims, err := tm.Verify(extractToken(c))
+		claims, err := verifyAny(tm, c)
 		if err != nil {
 			httpx.JSONError(c, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication required. Please log in.")
 			c.Abort()
@@ -38,7 +56,7 @@ func RequireAuth(tm *TokenManager) gin.HandlerFunc {
 // without rejecting anonymous visitors.
 func OptionalAuth(tm *TokenManager) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if claims, err := tm.Verify(extractToken(c)); err == nil {
+		if claims, err := verifyAny(tm, c); err == nil {
 			c.Set(ContextUserIDKey, claims.Subject)
 			c.Set(ContextUserEmailKey, claims.Email)
 		}

@@ -15,8 +15,8 @@ func CORS(allowedOrigins []string) gin.HandlerFunc {
 	cfg := cors.Config{
 		AllowOrigins:     allowedOrigins,
 		AllowMethods:     []string{"GET", "POST", "PATCH", "DELETE", "OPTIONS"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Accept", "Authorization", "Cache-Control"},
-		ExposeHeaders:    []string{"Content-Length", "X-RateLimit-Remaining", "Retry-After"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Accept", "Authorization", "Cache-Control", "X-Voter-Token"},
+		ExposeHeaders:    []string{"Content-Length", "X-RateLimit-Remaining", "Retry-After", "X-Voter-Token"},
 		AllowCredentials: true,
 		MaxAge:           12 * time.Hour,
 	}

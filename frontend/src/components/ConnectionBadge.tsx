@@ -24,7 +24,7 @@ const CONFIG: Record<
   },
   offline: {
     label: 'Paused',
-    dot: 'bg-slate-400',
+    dot: 'bg-slate-500',
     text: 'text-slate-600 bg-slate-100 border-slate-200',
     ping: false,
   },

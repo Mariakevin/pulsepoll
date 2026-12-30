@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useModalFocus } from '../hooks/useModalFocus';
 import { Check, Copy, ExternalLink, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 
@@ -14,18 +15,19 @@ export function ShareModal({
   onClose: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+  const panelRef = useModalFocus<HTMLDivElement>(open, onClose);
 
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, []);
 
   useEffect(() => {
     setCopied(false);
+    setCopyFailed(false);
   }, [url, open]);
 
   if (!open) return null;
@@ -34,9 +36,12 @@ export function ShareModal({
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      setCopyFailed(false);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
+      setCopyFailed(true);
     }
   };
 
@@ -49,7 +54,9 @@ export function ShareModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-[#E0E7FF] bg-white p-6 shadow-2xl"
+        ref={panelRef}
+        tabIndex={-1}
+        className="w-full max-w-md rounded-2xl border border-[#E0E7FF] bg-white p-6 shadow-2xl outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
@@ -66,7 +73,7 @@ export function ShareModal({
             type="button"
             onClick={onClose}
             aria-label="Close share dialog"
-            className="rounded-lg p-1.5 text-[#64748B] transition hover:bg-[#EEF2FF] hover:text-[#312E81]"
+            className="rounded-lg p-1.5 text-[#475569] transition hover:bg-[#EEF2FF] hover:text-[#312E81]"
           >
             <X className="h-5 w-5" />
           </button>
@@ -87,16 +94,22 @@ export function ShareModal({
           </p>
         </div>
 
-        <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+        <label htmlFor="share-poll-url" className="block text-xs font-semibold uppercase tracking-wider text-[#475569]">
           Public poll link
         </label>
+        {copyFailed ? (
+          <p role="alert" className="mt-1.5 text-xs font-medium text-red-600">
+            Copy failed — select the link and copy it manually.
+          </p>
+        ) : null}
         <div className="mt-1.5 flex items-center gap-2">
           <input
+            id="share-poll-url"
             type="text"
             readOnly
             value={url}
             onFocus={(e) => e.currentTarget.select()}
-            className="min-w-0 flex-1 rounded-xl border border-[#E0E7FF] bg-[#F5F3FF] px-3 py-2.5 font-mono text-xs text-[#312E81] focus:border-indigo-600 focus:outline-none"
+            className="min-w-0 flex-1 rounded-xl border border-[#E0E7FF] bg-[#F5F3FF] px-3 py-2.5 font-mono text-xs text-[#312E81] focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-100"
           />
           <button
             type="button"

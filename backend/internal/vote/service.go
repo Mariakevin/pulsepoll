@@ -10,6 +10,7 @@ import (
 
 	"github.com/pulsepoll/backend/internal/poll"
 	"github.com/pulsepoll/backend/internal/realtime"
+	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
 )
@@ -25,9 +26,9 @@ var (
 // Service validates votes, persists them durably in MongoDB, updates Redis atomically,
 // and publishes realtime update events over Redis Pub/Sub.
 type Service struct {
-	votes   *mongo.Collection
-	polls   *poll.Service
-	cache   *poll.Cache
+	votes *mongo.Collection
+	polls *poll.Service
+	cache *poll.Cache
 }
 
 // NewService creates a vote Service.
@@ -96,6 +97,42 @@ func (s *Service) CastVote(ctx context.Context, pollID, optionID, userID, voterK
 		return nil, fmt.Errorf("insert vote: %w", err)
 	}
 
+	// Re-validate against a fresh poll read: the poll may have been closed,
+	// expired, unpublished, or deleted between the first read and the insert.
+	// Roll back our insert rather than acknowledging a vote that should not count.
+	freshDoc, ferr := s.polls.GetDocument(ctx, pollID)
+	rollback := func() {
+		_, _ = s.votes.DeleteOne(ctx, bson.M{"_id": voteDoc.ID})
+	}
+	if ferr != nil {
+		rollback()
+		return nil, ferr
+	}
+	freshStatus := freshDoc.EffectiveStatus(time.Now().UTC())
+	if freshStatus == poll.StatusDraft {
+		rollback()
+		if userID == "" || freshDoc.OwnerID.Hex() != userID {
+			return nil, poll.ErrPollNotFound
+		}
+		return nil, ErrPollDraft
+	}
+	if freshStatus != poll.StatusOpen {
+		rollback()
+		return nil, ErrPollNotOpen
+	}
+	optionStillValid := false
+	for _, opt := range freshDoc.Options {
+		if opt.ID == optionID {
+			optionStillValid = true
+			break
+		}
+	}
+	if !optionStillValid {
+		rollback()
+		return nil, ErrInvalidOption
+	}
+	doc = freshDoc
+
 	// Update Redis counts, voters set, and monotonic version atomically via Lua script.
 	snap, warm, err := s.cache.ApplyVoteAtomic(ctx, doc, voterKey, optionID)
 	if err != nil || !warm {
@@ -104,7 +141,7 @@ func (s *Service) CastVote(ctx context.Context, pollID, optionID, userID, voterK
 		}
 		// Cache was cold or Redis had a transient hiccup; rebuild authoritatively from MongoDB
 		// (which already contains this newly committed vote).
-		snap, err = s.polls.HydrateFromMongo(ctx, doc)
+		snap, err = s.polls.HydrateAfterVote(ctx, doc)
 		if err != nil {
 			return nil, err
 		}

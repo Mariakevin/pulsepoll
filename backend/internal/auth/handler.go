@@ -54,7 +54,7 @@ func (h *Handler) Signup(c *gin.Context) {
 	}
 
 	h.tokens.SetCookie(c, token)
-	c.JSON(http.StatusCreated, gin.H{"user": user.ToResponse()})
+	c.JSON(http.StatusCreated, gin.H{"user": user.ToResponse(), "token": token})
 }
 
 // Login handles POST /api/auth/login.
@@ -88,7 +88,7 @@ func (h *Handler) Login(c *gin.Context) {
 	}
 
 	h.tokens.SetCookie(c, token)
-	c.JSON(http.StatusOK, gin.H{"user": user.ToResponse()})
+	c.JSON(http.StatusOK, gin.H{"user": user.ToResponse(), "token": token})
 }
 
 // Logout handles POST /api/auth/logout.

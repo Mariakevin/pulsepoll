@@ -43,9 +43,9 @@ export function toLocalDateTimeInput(iso?: string): string {
 
 export function buildPublicShareUrl(pollId: string, fallbackShareUrl?: string): string {
   if (typeof window !== 'undefined' && window.location?.origin) {
-    return `${window.location.origin}/polls/${pollId}`;
+    return `${window.location.origin}/polls/${encodeURIComponent(pollId)}`;
   }
-  return fallbackShareUrl || `/polls/${pollId}`;
+  return fallbackShareUrl || `/polls/${encodeURIComponent(pollId)}`;
 }
 
 export function formatCountdown(iso?: string): string | null {

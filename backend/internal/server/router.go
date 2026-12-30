@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -33,7 +34,9 @@ func NewRouter(deps Dependencies) *gin.Engine {
 	}
 
 	r := gin.New()
-	_ = r.SetTrustedProxies(nil)
+	if err := r.SetTrustedProxies(deps.Config.TrustedProxies); err != nil {
+		slog.Warn("trusted_proxies_invalid", "err", err)
+	}
 
 	r.Use(gin.Recovery())
 	r.Use(middleware.SecurityHeaders())
@@ -125,10 +128,10 @@ func NewRouter(deps Dependencies) *gin.Engine {
 		pollsGroup := api.Group("/polls")
 		{
 			// Protected poll management routes
-			pollsGroup.GET("", auth.RequireAuth(tokens), pollHandler.ListMine)
+			pollsGroup.GET("", auth.RequireAuth(tokens), limiter.Limit("poll_read", 60, time.Minute, userKey), pollHandler.ListMine)
 			pollsGroup.POST("", auth.RequireAuth(tokens), limiter.Limit("poll_create", 20, time.Minute, userKey), pollHandler.Create)
 			pollsGroup.PATCH("/:id", auth.RequireAuth(tokens), limiter.Limit("poll_update", 30, time.Minute, userKey), pollHandler.Update)
-			pollsGroup.POST("/:id/close", auth.RequireAuth(tokens), pollHandler.Close)
+			pollsGroup.POST("/:id/close", auth.RequireAuth(tokens), limiter.Limit("poll_update", 30, time.Minute, userKey), pollHandler.Close)
 			pollsGroup.DELETE("/:id", auth.RequireAuth(tokens), pollHandler.Delete)
 
 			// Public poll viewing, voting, and realtime SSE routes (optional auth enriches owner/voter state)

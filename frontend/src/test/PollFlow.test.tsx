@@ -6,6 +6,7 @@ import * as authApi from '../api/auth';
 import * as pollsApi from '../api/polls';
 import { AuthProvider } from '../context/AuthContext';
 import { CreatePollPage } from '../pages/CreatePollPage';
+import { LandingPage } from '../pages/LandingPage';
 import { PollPage } from '../pages/PollPage';
 import type { Poll } from '../types/api';
 
@@ -146,5 +147,42 @@ describe('PulsePoll main flows', () => {
     });
     expect(await screen.findByText(/your vote is in/i)).toBeInTheDocument();
     expect(screen.getByText('6 votes')).toBeInTheDocument();
+  });
+
+  it('renders readable dark-card heading, single-vote local demo, and join-by-link on LandingPage', async () => {
+    const user = userEvent.setup();
+    vi.mocked(pollsApi.getPoll).mockResolvedValue(samplePoll);
+
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/']}>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/polls/:id" element={<PollPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    const archHeading = await screen.findByRole('heading', {
+      name: /every layer does real work/i,
+    });
+    expect(archHeading).toHaveClass('text-white');
+    expect(screen.getByText(/local demo/i)).toBeInTheDocument();
+
+    // Local preview accepts one simulated vote then offers reset
+    const goBtn = screen.getByRole('button', { name: /go \+ gin api/i });
+    await user.click(goBtn);
+    expect(goBtn).toBeDisabled();
+    expect(screen.getByRole('button', { name: /reset preview/i })).toBeInTheDocument();
+
+    // Join-by-link extracts poll ID and navigates directly
+    const joinInput = screen.getByLabelText(/already have a poll link/i);
+    await user.type(joinInput, `https://pulsepoll-web-jj99.onrender.com/polls/${samplePoll.id}`);
+    await user.click(screen.getByRole('button', { name: /join poll/i }));
+
+    expect(
+      await screen.findByText('Which snack wins Friday standup?'),
+    ).toBeInTheDocument();
   });
 });
