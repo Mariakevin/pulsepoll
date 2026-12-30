@@ -133,7 +133,7 @@ func (s *Service) GetDocument(ctx context.Context, pollID string) (*Poll, error)
 }
 
 // GetByID returns a public (or owner-enriched) poll view with live counts and voter state.
-func (s *Service) GetByID(ctx context.Context, pollID, userID, voterKey string) (*PollResponse, error) {
+func (s *Service) GetByID(ctx context.Context, pollID, userID, voterKey, altVoterKey string) (*PollResponse, error) {
 	doc, err := s.GetDocument(ctx, pollID)
 	if err != nil {
 		return nil, err
@@ -153,8 +153,8 @@ func (s *Service) GetByID(ctx context.Context, pollID, userID, voterKey string) 
 
 	hasVoted := false
 	votedOptionID := ""
-	if voterKey != "" {
-		hasVoted, votedOptionID = s.lookupVoteChoice(ctx, doc.ID, voterKey)
+	if voterKey != "" || altVoterKey != "" {
+		hasVoted, votedOptionID = s.lookupVoteChoice(ctx, doc.ID, voterKey, altVoterKey)
 	}
 
 	return s.BuildResponse(doc, snap, isOwner, hasVoted, votedOptionID), nil

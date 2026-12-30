@@ -51,6 +51,17 @@ func (v *VoterIdentity) PeekAnonKey(c *gin.Context) string {
 	return ""
 }
 
+// AlternateKey resolves the *other* identity for this browser without
+// minting anything: when logged in, the anonymous cookie identity; when
+// anonymous, the user identity linked at vote/login time (if any). Used by
+// read paths so has-voted state survives login/logout switches.
+func (v *VoterIdentity) AlternateKey(c *gin.Context) string {
+	if auth.CurrentUserID(c) != "" {
+		return v.PeekAnonKey(c)
+	}
+	return v.LinkedUserKey(c)
+}
+
 // LinkedUserKey returns the user identity ("user:<uid>") previously linked
 // to this browser's anonymous identity, or "" if none recorded.
 func (v *VoterIdentity) LinkedUserKey(c *gin.Context) string {

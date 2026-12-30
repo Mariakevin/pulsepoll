@@ -64,13 +64,13 @@ func NewRouter(deps Dependencies) *gin.Engine {
 
 	pollCache := poll.NewCache(deps.Redis, deps.Config.RedisPollTTL)
 	pollSvc := poll.NewService(deps.Mongo.DB, pollCache, deps.Config.PublicAppURL, voters.DeriveKey)
-	pollHandler := poll.NewHandler(pollSvc, voters.PeekKey)
+	pollHandler := poll.NewHandler(pollSvc, voters.PeekKey, voters.AlternateKey)
 
 	voteSvc := vote.NewService(deps.Mongo.DB, pollSvc, pollCache, voters)
 	voters.SetLinkStore(deps.Redis)
 	voteHandler := vote.NewHandler(voteSvc, voters, deps.Config.RequireAuthToVote)
 
-	realtimeHandler := realtime.NewHandler(deps.Hub, pollSvc, auth.CurrentUserID, voters.PeekKey)
+	realtimeHandler := realtime.NewHandler(deps.Hub, pollSvc, auth.CurrentUserID, voters.PeekKey, voters.AlternateKey)
 
 	limiter := middleware.NewRateLimiter(deps.Redis, deps.Config.RateLimitEnabled)
 	ipKey := func(c *gin.Context) string { return c.ClientIP() }

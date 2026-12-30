@@ -28,8 +28,8 @@ type SnapshotState struct {
 
 // SnapshotProvider resolves poll snapshots and voter status for SSE streams.
 type SnapshotProvider interface {
-	GetStreamSnapshot(ctx context.Context, pollID, userID, voterKey string) (*SnapshotState, error)
-	HasVoted(ctx context.Context, pollID, voterKey string) bool
+	GetStreamSnapshot(ctx context.Context, pollID, userID, voterKey, altVoterKey string) (*SnapshotState, error)
+	HasVoted(ctx context.Context, pollID, voterKey, altVoterKey string) bool
 }
 
 // VoterKeyResolver extracts the stable viewer identity from a request (without requiring a vote).
@@ -40,16 +40,18 @@ type Handler struct {
 	hub      *Hub
 	provider SnapshotProvider
 	voterKey VoterKeyResolver
+	altKey   VoterKeyResolver
 	userID   func(c *gin.Context) string
 }
 
 // NewHandler creates an SSE Handler.
-func NewHandler(hub *Hub, provider SnapshotProvider, userIDFn func(c *gin.Context) string, voterKeyFn VoterKeyResolver) *Handler {
+func NewHandler(hub *Hub, provider SnapshotProvider, userIDFn func(c *gin.Context) string, voterKeyFn VoterKeyResolver, altKeyFn VoterKeyResolver) *Handler {
 	return &Handler{
 		hub:      hub,
 		provider: provider,
 		userID:   userIDFn,
 		voterKey: voterKeyFn,
+		altKey:   altKeyFn,
 	}
 }
 
@@ -70,6 +72,10 @@ func (h *Handler) StreamEvents(c *gin.Context) {
 	if h.voterKey != nil {
 		voterKey = h.voterKey(c)
 	}
+	altVoterKey := ""
+	if h.altKey != nil {
+		altVoterKey = h.altKey(c)
+	}
 
 	select {
 	case streamSemaphore <- struct{}{}:
@@ -84,7 +90,7 @@ func (h *Handler) StreamEvents(c *gin.Context) {
 	eventsCh, unsubscribe := h.hub.Subscribe(pollID)
 	defer unsubscribe()
 
-	snap, err := h.provider.GetStreamSnapshot(c.Request.Context(), pollID, userID, voterKey)
+	snap, err := h.provider.GetStreamSnapshot(c.Request.Context(), pollID, userID, voterKey, altVoterKey)
 	if err != nil {
 		httpx.JSONError(c, http.StatusNotFound, "POLL_NOT_FOUND", "Poll not found.")
 		return
@@ -157,7 +163,7 @@ func (h *Handler) StreamEvents(c *gin.Context) {
 			}
 			if ev.Type == EventPollUpdated {
 				// Re-check visibility settings after an owner edits the poll.
-				if latest, err := h.provider.GetStreamSnapshot(ctx, pollID, userID, voterKey); err == nil {
+				if latest, err := h.provider.GetStreamSnapshot(ctx, pollID, userID, voterKey, altVoterKey); err == nil {
 					showResultsBeforeVote = latest.ShowResultsBeforeVote
 					hasVoted = latest.HasVoted
 					ev.Counts = latest.Counts
@@ -170,7 +176,7 @@ func (h *Handler) StreamEvents(c *gin.Context) {
 
 			if ev.Type == EventVoteUpdated && !canViewCounts(ev.Status) && voterKey != "" {
 				// If the viewer just voted in another tab with the same identity, unlock counts.
-				if h.provider.HasVoted(ctx, pollID, voterKey) {
+				if h.provider.HasVoted(ctx, pollID, voterKey, altVoterKey) {
 					hasVoted = true
 				}
 			}

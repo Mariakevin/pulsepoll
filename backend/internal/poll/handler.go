@@ -14,13 +14,15 @@ import (
 type Handler struct {
 	service    *Service
 	voterKeyFn func(c *gin.Context) string
+	altKeyFn   func(c *gin.Context) string
 }
 
 // NewHandler creates a poll Handler.
-func NewHandler(service *Service, voterKeyFn func(c *gin.Context) string) *Handler {
+func NewHandler(service *Service, voterKeyFn func(c *gin.Context) string, altKeyFn func(c *gin.Context) string) *Handler {
 	return &Handler{
 		service:    service,
 		voterKeyFn: voterKeyFn,
+		altKeyFn:   altKeyFn,
 	}
 }
 
@@ -66,8 +68,12 @@ func (h *Handler) GetByID(c *gin.Context) {
 	if h.voterKeyFn != nil {
 		voterKey = h.voterKeyFn(c)
 	}
+	altVoterKey := ""
+	if h.altKeyFn != nil {
+		altVoterKey = h.altKeyFn(c)
+	}
 
-	poll, err := h.service.GetByID(c.Request.Context(), c.Param("id"), userID, voterKey)
+	poll, err := h.service.GetByID(c.Request.Context(), c.Param("id"), userID, voterKey, altVoterKey)
 	if err != nil {
 		handlePollError(c, err)
 		return

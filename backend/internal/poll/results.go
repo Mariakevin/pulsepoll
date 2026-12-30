@@ -131,7 +131,7 @@ func (s *Service) doHydrateFromMongo(ctx context.Context, doc *Poll, force bool)
 }
 
 // GetStreamSnapshot implements realtime.SnapshotProvider.
-func (s *Service) GetStreamSnapshot(ctx context.Context, pollID, userID, voterKey string) (*realtime.SnapshotState, error) {
+func (s *Service) GetStreamSnapshot(ctx context.Context, pollID, userID, voterKey, altVoterKey string) (*realtime.SnapshotState, error) {
 	doc, err := s.GetDocument(ctx, pollID)
 	if err != nil {
 		return nil, err
@@ -149,8 +149,8 @@ func (s *Service) GetStreamSnapshot(ctx context.Context, pollID, userID, voterKe
 	}
 
 	hasVoted := false
-	if voterKey != "" {
-		hasVoted = s.HasVoted(ctx, pollID, voterKey)
+	if voterKey != "" || altVoterKey != "" {
+		hasVoted = s.HasVoted(ctx, pollID, voterKey, altVoterKey)
 	}
 
 	return &realtime.SnapshotState{
@@ -168,9 +168,12 @@ func (s *Service) GetStreamSnapshot(ctx context.Context, pollID, userID, voterKe
 }
 
 // HasVoted implements realtime.SnapshotProvider using Redis first and MongoDB as fallback.
-func (s *Service) HasVoted(ctx context.Context, pollID, voterKey string) bool {
-	if voterKey == "" {
+func (s *Service) HasVoted(ctx context.Context, pollID, voterKey, altVoterKey string) bool {
+	if voterKey == "" && altVoterKey == "" {
 		return false
+	}
+	if voterKey == "" {
+		voterKey = altVoterKey
 	}
 	voterKey = s.deriveKey(pollID, voterKey)
 	if found, warm, err := s.cache.HasVoter(ctx, pollID, voterKey); err == nil && warm {
@@ -180,20 +183,33 @@ func (s *Service) HasVoted(ctx context.Context, pollID, voterKey string) bool {
 	if err != nil {
 		return false
 	}
-	voted, _ := s.lookupVoteChoice(ctx, oid, voterKey)
+	voted, _ := s.lookupVoteChoice(ctx, oid, voterKey, altVoterKey)
 	return voted
 }
 
-func (s *Service) lookupVoteChoice(ctx context.Context, pollOID primitive.ObjectID, voterKey string) (bool, string) {
-	voterKey = s.deriveKey(pollOID.Hex(), voterKey)
-	if optID, found, warm, err := s.cache.GetVoteChoice(ctx, pollOID.Hex(), voterKey); err == nil && warm {
-		return found, optID
+func (s *Service) lookupVoteChoice(ctx context.Context, pollOID primitive.ObjectID, voterKeys ...string) (bool, string) {
+	seen := make(map[string]struct{}, len(voterKeys))
+	for _, raw := range voterKeys {
+		if raw == "" {
+			continue
+		}
+		voterKey := s.deriveKey(pollOID.Hex(), raw)
+		if _, dup := seen[voterKey]; dup {
+			continue
+		}
+		seen[voterKey] = struct{}{}
+		if optID, found, warm, err := s.cache.GetVoteChoice(ctx, pollOID.Hex(), voterKey); err == nil && warm {
+			if found {
+				return true, optID
+			}
+			continue
+		}
+		optID, found, ferr := s.votes.findChoice(ctx, pollOID, voterKey)
+		if ferr == nil && found {
+			return true, optID
+		}
 	}
-	optID, found, ferr := s.votes.findChoice(ctx, pollOID, voterKey)
-	if ferr != nil || !found {
-		return false, ""
-	}
-	return true, optID
+	return false, ""
 }
 
 func (s *Service) loadCountsFromMongo(ctx context.Context, doc *Poll) (*CountsSnapshot, error) {
