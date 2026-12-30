@@ -13,15 +13,17 @@ import (
 
 // Handler exposes POST /api/polls/:id/vote.
 type Handler struct {
-	service *Service
-	voters  *VoterIdentity
+	service     *Service
+	voters      *VoterIdentity
+	requireAuth bool
 }
 
 // NewHandler creates a vote Handler.
-func NewHandler(service *Service, voters *VoterIdentity) *Handler {
+func NewHandler(service *Service, voters *VoterIdentity, requireAuth bool) *Handler {
 	return &Handler{
-		service: service,
-		voters:  voters,
+		service:     service,
+		voters:      voters,
+		requireAuth: requireAuth,
 	}
 }
 
@@ -33,6 +35,12 @@ func (h *Handler) Vote(c *gin.Context) {
 		return
 	}
 
+	userID := auth.CurrentUserID(c)
+	if h.requireAuth && userID == "" {
+		httpx.JSONError(c, http.StatusUnauthorized, "AUTH_REQUIRED", "Please log in to vote on this poll.")
+		return
+	}
+
 	voterKey, signedToken, err := h.voters.EnsureKey(c)
 	if err != nil {
 		slog.Error("ensure_voter_key_failed", "err", err)
@@ -40,7 +48,20 @@ func (h *Handler) Vote(c *gin.Context) {
 		return
 	}
 
-	resp, err := h.service.CastVote(c.Request.Context(), c.Param("id"), req.OptionID, auth.CurrentUserID(c), voterKey)
+	// Resolve the alternate identity for duplicate detection across
+	// login/logout switches within the same browser.
+	altVoterKey := ""
+	if userID != "" {
+		altVoterKey = h.voters.PeekAnonKey(c)
+		if altVoterKey == "" {
+			altVoterKey = h.voters.EnsureAnonCookie(c)
+		}
+		h.voters.RecordLink(c, userID, altVoterKey)
+	} else if linked := h.voters.LinkedUserKey(c); linked != "" {
+		altVoterKey = linked
+	}
+
+	resp, err := h.service.CastVote(c.Request.Context(), c.Param("id"), req.OptionID, userID, voterKey, altVoterKey)
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrOptionRequired):

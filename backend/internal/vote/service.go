@@ -42,8 +42,11 @@ func NewService(db *mongo.Database, polls *poll.Service, cache *poll.Cache, vote
 	}
 }
 
-// CastVote validates and records a single vote for pollID.
-func (s *Service) CastVote(ctx context.Context, pollID, optionID, userID, voterKey string) (*poll.PollResponse, error) {
+// CastVote validates and records a single vote for pollID. altVoterKey is an
+// optional second identity for the same browser (the anonymous cookie when
+// logged in, or the linked user when anonymous after logout); a prior vote
+// under either identity counts as a duplicate.
+func (s *Service) CastVote(ctx context.Context, pollID, optionID, userID, voterKey, altVoterKey string) (*poll.PollResponse, error) {
 	optionID = strings.TrimSpace(optionID)
 	if optionID == "" {
 		return nil, ErrOptionRequired
@@ -79,13 +82,29 @@ func (s *Service) CastVote(ctx context.Context, pollID, optionID, userID, voterK
 
 	// Derive the per-poll storage key once; everything below (Mongo insert,
 	// Redis voters/choices) uses it, never the raw identity.
+	altDerivedKey := ""
 	if s.voters != nil && voterKey != "" {
+		if altVoterKey != "" && altVoterKey != voterKey {
+			altDerivedKey = s.voters.DeriveKey(pollID, altVoterKey)
+		}
 		voterKey = s.voters.DeriveKey(pollID, voterKey)
 	}
 
 	// Fast-path duplicate check in Redis when cache is warm.
 	if found, warm, err := s.cache.HasVoter(ctx, pollID, voterKey); err == nil && warm && found {
 		return nil, ErrAlreadyVoted
+	}
+
+	// Alternate-identity duplicate check (identity switching): a prior vote
+	// under the linked/second identity blocks this vote.
+	if altDerivedKey != "" {
+		if found, warm, err := s.cache.HasVoter(ctx, pollID, altDerivedKey); err == nil && warm && found {
+			return nil, ErrAlreadyVoted
+		}
+		var existing struct{ ID primitive.ObjectID }
+		if err := s.votes.FindOne(ctx, bson.M{"poll_id": doc.ID, "voter_key": altDerivedKey}).Decode(&existing); err == nil {
+			return nil, ErrAlreadyVoted
+		}
 	}
 
 	// Durable write to MongoDB protected by the unique index on (poll_id, voter_key).

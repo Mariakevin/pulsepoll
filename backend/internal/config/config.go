@@ -12,23 +12,24 @@ import (
 
 // Config holds validated runtime configuration loaded from environment variables.
 type Config struct {
-	Port             string
-	Env              string
-	PublicAppURL     string
-	CORSOrigins      []string
-	MongoURI         string
-	MongoDB          string
-	RedisURL         string
-	RedisPollTTL     time.Duration
-	JWTSecret        string
-	VoterSecret      string
-	JWTTTL           time.Duration
-	CookieSecure     bool
-	CookieSameSite   string
-	CookieDomain     string
-	RateLimitEnabled bool
-	MaxBodyBytes     int64
-	TrustedProxies   []string
+	Port              string
+	Env               string
+	PublicAppURL      string
+	CORSOrigins       []string
+	MongoURI          string
+	MongoDB           string
+	RedisURL          string
+	RedisPollTTL      time.Duration
+	JWTSecret         string
+	VoterSecret       string
+	JWTTTL            time.Duration
+	CookieSecure      bool
+	CookieSameSite    string
+	CookieDomain      string
+	RateLimitEnabled  bool
+	RequireAuthToVote bool
+	MaxBodyBytes      int64
+	TrustedProxies    []string
 }
 
 // Load reads environment variables, applies safe development defaults, and validates constraints.
@@ -126,29 +127,35 @@ func Load() (*Config, error) {
 		return nil, errors.New("COOKIE_SECURE must be true when COOKIE_SAMESITE is none")
 	}
 
+	requireAuthToVote, err := getEnvBool("REQUIRE_AUTH_TO_VOTE", false)
+	if err != nil {
+		return nil, fmt.Errorf("REQUIRE_AUTH_TO_VOTE must be a boolean: %w", err)
+	}
+
 	rateLimitEnabled, err := getEnvBool("RATE_LIMIT_ENABLED", true)
 	if err != nil {
 		return nil, fmt.Errorf("RATE_LIMIT_ENABLED must be a boolean: %w", err)
 	}
 
 	return &Config{
-		Port:             port,
-		Env:              env,
-		PublicAppURL:     publicAppURL,
-		CORSOrigins:      corsOrigins,
-		MongoURI:         mongoURI,
-		MongoDB:          mongoDB,
-		RedisURL:         redisURL,
-		RedisPollTTL:     time.Duration(ttlSec) * time.Second,
-		JWTSecret:        jwtSecret,
-		VoterSecret:      voterSecret,
-		JWTTTL:           time.Duration(jwtHours) * time.Hour,
-		CookieSecure:     cookieSecure,
-		CookieSameSite:   cookieSameSite,
-		CookieDomain:     strings.TrimSpace(os.Getenv("COOKIE_DOMAIN")),
-		RateLimitEnabled: rateLimitEnabled,
-		MaxBodyBytes:     1 << 20, // 1 MiB
-		TrustedProxies:   parseTrustedProxies(),
+		Port:              port,
+		Env:               env,
+		PublicAppURL:      publicAppURL,
+		CORSOrigins:       corsOrigins,
+		MongoURI:          mongoURI,
+		MongoDB:           mongoDB,
+		RedisURL:          redisURL,
+		RedisPollTTL:      time.Duration(ttlSec) * time.Second,
+		JWTSecret:         jwtSecret,
+		VoterSecret:       voterSecret,
+		JWTTTL:            time.Duration(jwtHours) * time.Hour,
+		CookieSecure:      cookieSecure,
+		CookieSameSite:    cookieSameSite,
+		CookieDomain:      strings.TrimSpace(os.Getenv("COOKIE_DOMAIN")),
+		RequireAuthToVote: requireAuthToVote,
+		RateLimitEnabled:  rateLimitEnabled,
+		MaxBodyBytes:      1 << 20, // 1 MiB
+		TrustedProxies:    parseTrustedProxies(),
 	}, nil
 }
 

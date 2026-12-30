@@ -67,7 +67,8 @@ func NewRouter(deps Dependencies) *gin.Engine {
 	pollHandler := poll.NewHandler(pollSvc, voters.PeekKey)
 
 	voteSvc := vote.NewService(deps.Mongo.DB, pollSvc, pollCache, voters)
-	voteHandler := vote.NewHandler(voteSvc, voters)
+	voters.SetLinkStore(deps.Redis)
+	voteHandler := vote.NewHandler(voteSvc, voters, deps.Config.RequireAuthToVote)
 
 	realtimeHandler := realtime.NewHandler(deps.Hub, pollSvc, auth.CurrentUserID, voters.PeekKey)
 
