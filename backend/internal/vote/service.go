@@ -1,0 +1,130 @@
+package vote
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/pulsepoll/backend/internal/poll"
+	"github.com/pulsepoll/backend/internal/realtime"
+	"go.mongodb.org/mongo-driver/bson/primitive"
+	"go.mongodb.org/mongo-driver/mongo"
+)
+
+var (
+	ErrOptionRequired = errors.New("please select an option before voting")
+	ErrInvalidOption  = errors.New("selected option does not belong to this poll")
+	ErrPollNotOpen    = errors.New("this poll is closed and no longer accepting votes")
+	ErrPollDraft      = errors.New("this poll has not been published yet")
+	ErrAlreadyVoted   = errors.New("you have already voted in this poll")
+)
+
+// Service validates votes, persists them durably in MongoDB, updates Redis atomically,
+// and publishes realtime update events over Redis Pub/Sub.
+type Service struct {
+	votes   *mongo.Collection
+	polls   *poll.Service
+	cache   *poll.Cache
+}
+
+// NewService creates a vote Service.
+func NewService(db *mongo.Database, polls *poll.Service, cache *poll.Cache) *Service {
+	return &Service{
+		votes: db.Collection("votes"),
+		polls: polls,
+		cache: cache,
+	}
+}
+
+// CastVote validates and records a single vote for pollID.
+func (s *Service) CastVote(ctx context.Context, pollID, optionID, userID, voterKey string) (*poll.PollResponse, error) {
+	optionID = strings.TrimSpace(optionID)
+	if optionID == "" {
+		return nil, ErrOptionRequired
+	}
+
+	doc, err := s.polls.GetDocument(ctx, pollID)
+	if err != nil {
+		return nil, err
+	}
+
+	now := time.Now().UTC()
+	effStatus := doc.EffectiveStatus(now)
+	if effStatus == poll.StatusDraft {
+		if userID == "" || doc.OwnerID.Hex() != userID {
+			return nil, poll.ErrPollNotFound
+		}
+		return nil, ErrPollDraft
+	}
+	if effStatus != poll.StatusOpen {
+		return nil, ErrPollNotOpen
+	}
+
+	validOption := false
+	for _, opt := range doc.Options {
+		if opt.ID == optionID {
+			validOption = true
+			break
+		}
+	}
+	if !validOption {
+		return nil, ErrInvalidOption
+	}
+
+	// Fast-path duplicate check in Redis when cache is warm.
+	if found, warm, err := s.cache.HasVoter(ctx, pollID, voterKey); err == nil && warm && found {
+		return nil, ErrAlreadyVoted
+	}
+
+	// Durable write to MongoDB protected by the unique index on (poll_id, voter_key).
+	// Writing MongoDB first guarantees a concurrent duplicate race can never double-count
+	// and no vote is ever acknowledged before it is durably stored.
+	voteDoc := &Vote{
+		ID:        primitive.NewObjectID(),
+		PollID:    doc.ID,
+		OptionID:  optionID,
+		VoterKey:  voterKey,
+		CreatedAt: now,
+	}
+	if _, err := s.votes.InsertOne(ctx, voteDoc); err != nil {
+		if mongo.IsDuplicateKeyError(err) {
+			return nil, ErrAlreadyVoted
+		}
+		return nil, fmt.Errorf("insert vote: %w", err)
+	}
+
+	// Update Redis counts, voters set, and monotonic version atomically via Lua script.
+	snap, warm, err := s.cache.ApplyVoteAtomic(ctx, doc, voterKey, optionID)
+	if err != nil || !warm {
+		if err != nil {
+			slog.Warn("redis_apply_vote_failed", "poll_id", pollID, "err", err)
+		}
+		// Cache was cold or Redis had a transient hiccup; rebuild authoritatively from MongoDB
+		// (which already contains this newly committed vote).
+		snap, err = s.polls.HydrateFromMongo(ctx, doc)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	// Publish live update to all SSE subscribers via Redis Pub/Sub.
+	if err := realtime.Publish(ctx, s.cache.Client(), realtime.Event{
+		Type:         realtime.EventVoteUpdated,
+		PollID:       pollID,
+		Status:       effStatus,
+		Counts:       snap.Counts,
+		TotalVotes:   snap.TotalVotes,
+		Version:      snap.Version,
+		LastOptionID: optionID,
+		ExpiresAt:    doc.ExpiresAt,
+		UpdatedAt:    now,
+	}); err != nil {
+		slog.Warn("publish_vote_updated_failed", "poll_id", pollID, "err", err)
+	}
+
+	isOwner := userID != "" && doc.OwnerID.Hex() == userID
+	return s.polls.BuildResponse(doc, snap, isOwner, true, optionID), nil
+}

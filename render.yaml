@@ -1,0 +1,48 @@
+# Render Blueprint for PulsePoll (Go/Gin backend + React static frontend)
+# Pair with MongoDB Atlas (MONGO_URI) and Upstash/Render Redis (REDIS_URL).
+services:
+  - type: web
+    name: pulsepoll-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: ENV
+        value: production
+      - key: PORT
+        value: "8080"
+      - key: MONGO_URI
+        sync: false
+      - key: MONGO_DB
+        value: pulsepoll
+      - key: REDIS_URL
+        sync: false
+      - key: REDIS_POLL_TTL_SECONDS
+        value: "86400"
+      - key: PUBLIC_APP_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: VOTER_SECRET
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_SAMESITE
+        value: none
+
+  - type: web
+    name: pulsepoll-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_BASE_URL
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

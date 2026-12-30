@@ -1,0 +1,387 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  BarChart3,
+  Clock,
+  ExternalLink,
+  Lock,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Share2,
+  Trash2,
+} from 'lucide-react';
+import * as pollsApi from '../api/polls';
+import { ApiError } from '../api/client';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { EmptyState } from '../components/EmptyState';
+import { Layout } from '../components/Layout';
+import { PollStatusBadge } from '../components/PollStatusBadge';
+import { ShareModal } from '../components/ShareModal';
+import { Spinner } from '../components/Spinner';
+import { useAuth } from '../context/AuthContext';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import type { PollStatus, PollSummary } from '../types/api';
+import {
+  buildPublicShareUrl,
+  formatDateTime,
+  formatVoteCount,
+} from '../utils/format';
+
+type FilterTab = 'all' | PollStatus;
+
+export function DashboardPage() {
+  useDocumentTitle('Dashboard');
+  const { user } = useAuth();
+  const [polls, setPolls] = useState<PollSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<FilterTab>('all');
+
+  const [shareTarget, setShareTarget] = useState<PollSummary | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<PollSummary | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const loadPolls = useCallback(async () => {
+    setError(null);
+    try {
+      const data = await pollsApi.listMyPolls();
+      setPolls(data);
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : 'Could not load your polls. Please refresh.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadPolls();
+  }, [loadPolls]);
+
+  const stats = useMemo(() => {
+    const openCount = polls.filter((p) => p.status === 'open').length;
+    const totalVotes = polls.reduce((sum, p) => sum + p.total_votes, 0);
+    return { total: polls.length, openCount, totalVotes };
+  }, [polls]);
+
+  const filteredPolls = useMemo(() => {
+    if (filter === 'all') return polls;
+    return polls.filter((p) => p.status === filter);
+  }, [polls, filter]);
+
+  const handleClosePoll = async (poll: PollSummary) => {
+    setBusyId(poll.id);
+    setError(null);
+    try {
+      const updated = await pollsApi.closePoll(poll.id);
+      setPolls((prev) =>
+        prev.map((item) =>
+          item.id === poll.id
+            ? {
+                ...item,
+                status: updated.status,
+                total_votes: updated.total_votes,
+              }
+            : item,
+        ),
+      );
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not close poll.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleReopenPoll = async (poll: PollSummary) => {
+    setBusyId(poll.id);
+    setError(null);
+    try {
+      const updated = await pollsApi.updatePoll(poll.id, { status: 'open' });
+      setPolls((prev) =>
+        prev.map((item) =>
+          item.id === poll.id
+            ? {
+                ...item,
+                status: updated.status,
+                total_votes: updated.total_votes,
+              }
+            : item,
+        ),
+      );
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : 'Could not reopen poll. If the closing date has passed, edit it first.',
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setBusyId(deleteTarget.id);
+    setError(null);
+    try {
+      await pollsApi.deletePoll(deleteTarget.id);
+      setPolls((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+      setDeleteTarget(null);
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : 'Could not delete poll.',
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <Layout>
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-sm font-medium text-[#6B7280]">
+            {user ? `Hi, ${user.name}` : 'Dashboard'}
+          </p>
+          <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight text-[#14181F]">
+            Your polls
+          </h1>
+        </div>
+        <Link
+          to="/polls/new"
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          Create new poll
+        </Link>
+      </div>
+
+      {/* Stat strip */}
+      <div className="mt-6 grid grid-cols-3 gap-3 sm:gap-4">
+        <div className="rounded-2xl border border-[#E6E2DA] bg-white p-4 sm:p-5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#8A92A0]">
+            Total polls
+          </p>
+          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#14181F]">
+            {stats.total}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-[#E6E2DA] bg-white p-4 sm:p-5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#8A92A0]">
+            Open now
+          </p>
+          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-600">
+            {stats.openCount}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-[#E6E2DA] bg-white p-4 sm:p-5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#8A92A0]">
+            Total votes
+          </p>
+          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-blue-600">
+            {stats.totalVotes.toLocaleString()}
+          </p>
+        </div>
+      </div>
+
+      {error ? (
+        <div
+          role="alert"
+          className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+        >
+          {error}
+        </div>
+      ) : null}
+
+      {/* Filter tabs */}
+      <div className="mt-6 flex flex-wrap items-center gap-2 border-b border-[#E6E2DA] pb-3">
+        {(['all', 'open', 'draft', 'closed'] as const).map((tab) => {
+          const active = filter === tab;
+          return (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setFilter(tab)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize transition ${
+                active
+                  ? 'bg-[#14181F] text-white'
+                  : 'text-[#5A6270] hover:bg-black/5 hover:text-[#14181F]'
+              }`}
+            >
+              {tab}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Content */}
+      <div className="mt-5">
+        {loading ? (
+          <div className="py-16">
+            <Spinner label="Loading your polls..." />
+          </div>
+        ) : polls.length === 0 ? (
+          <EmptyState
+            icon={<BarChart3 className="h-6 w-6" aria-hidden="true" />}
+            title="No polls yet"
+            description="Create your first live poll, copy its share link, and watch audience votes stream in real time."
+            action={
+              <Link
+                to="/polls/new"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Create your first poll
+              </Link>
+            }
+          />
+        ) : filteredPolls.length === 0 ? (
+          <EmptyState
+            icon={<BarChart3 className="h-6 w-6" aria-hidden="true" />}
+            title={`No ${filter} polls`}
+            description="Try another filter tab or create a new poll."
+          />
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {filteredPolls.map((poll) => {
+              const busy = busyId === poll.id;
+              return (
+                <article
+                  key={poll.id}
+                  className="flex flex-col justify-between rounded-2xl border border-[#E6E2DA] bg-white p-5 transition hover:border-[#D2CCC0] hover:shadow-sm"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <PollStatusBadge status={poll.status} />
+                        <span className="font-mono text-xs text-[#8A92A0]">
+                          {poll.option_count} options
+                        </span>
+                      </div>
+                      <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[#14181F]">
+                        {formatVoteCount(poll.total_votes)}
+                      </span>
+                    </div>
+
+                    <Link
+                      to={`/polls/${poll.id}`}
+                      className="mt-3 block font-display text-lg font-bold leading-snug text-[#14181F] transition hover:text-blue-700"
+                    >
+                      {poll.question}
+                    </Link>
+
+                    {poll.description ? (
+                      <p className="mt-1 line-clamp-2 text-sm text-[#5A6270]">
+                        {poll.description}
+                      </p>
+                    ) : null}
+
+                    {poll.expires_at ? (
+                      <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-[#6B7280]">
+                        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                        {poll.status === 'closed' ? 'Closed' : 'Closes'}{' '}
+                        {formatDateTime(poll.expires_at)}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[#F0EDE7] pt-4">
+                    <Link
+                      to={`/polls/${poll.id}`}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#14181F] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#272F3C]"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      Open live
+                    </Link>
+
+                    {poll.status !== 'draft' ? (
+                      <button
+                        type="button"
+                        onClick={() => setShareTarget(poll)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6E2DA] bg-white px-3 py-1.5 text-xs font-semibold text-[#14181F] transition hover:bg-[#F8F7F4]"
+                      >
+                        <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Share
+                      </button>
+                    ) : null}
+
+                    <Link
+                      to={`/polls/${poll.id}/edit`}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 text-xs font-medium text-[#5A6270] transition hover:bg-[#F8F7F4] hover:text-[#14181F]"
+                      title="Edit poll"
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      Edit
+                    </Link>
+
+                    {poll.status === 'open' ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleClosePoll(poll)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 text-xs font-medium text-[#5A6270] transition hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 disabled:opacity-50"
+                      >
+                        <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                        Close
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleReopenPoll(poll)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 text-xs font-medium text-[#5A6270] transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                        {poll.status === 'draft' ? 'Publish' : 'Reopen'}
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setDeleteTarget(poll)}
+                      aria-label={`Delete ${poll.question}`}
+                      className="ml-auto rounded-lg p-1.5 text-[#8A92A0] transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <ShareModal
+        open={shareTarget !== null}
+        title={shareTarget?.question ?? ''}
+        url={
+          shareTarget
+            ? buildPublicShareUrl(shareTarget.id, shareTarget.share_url)
+            : ''
+        }
+        onClose={() => setShareTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="Delete this poll?"
+        description={
+          deleteTarget
+            ? `"${deleteTarget.question}" and all ${formatVoteCount(deleteTarget.total_votes)} will be permanently deleted.`
+            : ''
+        }
+        confirmLabel="Delete poll"
+        destructive
+        busy={deleteTarget !== null && busyId === deleteTarget.id}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
+    </Layout>
+  );
+}

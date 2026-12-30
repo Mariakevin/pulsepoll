@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+frontend/dist/
+frontend/coverage/
+
+# Go build output
+backend/bin/
+backend/server
+*.test
+*.out
+
+# Environment secrets
+.env
+.env.local
+.env.*.local
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+GUVI Internship_ Developer Task - developer-internship-v3.pdf

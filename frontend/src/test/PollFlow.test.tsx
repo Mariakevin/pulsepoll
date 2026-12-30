@@ -1,0 +1,150 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as authApi from '../api/auth';
+import * as pollsApi from '../api/polls';
+import { AuthProvider } from '../context/AuthContext';
+import { CreatePollPage } from '../pages/CreatePollPage';
+import { PollPage } from '../pages/PollPage';
+import type { Poll } from '../types/api';
+
+vi.mock('../api/auth', () => ({
+  fetchMe: vi.fn(),
+  login: vi.fn(),
+  signup: vi.fn(),
+  logout: vi.fn(),
+}));
+
+vi.mock('../api/polls', () => ({
+  listMyPolls: vi.fn(),
+  getPoll: vi.fn(),
+  createPoll: vi.fn(),
+  updatePoll: vi.fn(),
+  closePoll: vi.fn(),
+  deletePoll: vi.fn(),
+  castVote: vi.fn(),
+}));
+
+const samplePoll: Poll = {
+  id: '507f1f77bcf86cd799439011',
+  owner_id: '507f1f77bcf86cd799439012',
+  question: 'Which snack wins Friday standup?',
+  description: 'Cast one vote before noon.',
+  options: [
+    { id: 'opt_1', text: 'Samosas', count: 3 },
+    { id: 'opt_2', text: 'Cookies', count: 2 },
+  ],
+  status: 'open',
+  stored_status: 'open',
+  show_results_before_vote: true,
+  results_hidden: false,
+  total_votes: 5,
+  version: 5,
+  is_owner: false,
+  has_voted: false,
+  share_url: 'http://localhost:5173/polls/507f1f77bcf86cd799439011',
+  created_at: new Date().toISOString(),
+  updated_at: new Date().toISOString(),
+};
+
+describe('PulsePoll main flows', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(authApi.fetchMe).mockResolvedValue({
+      id: '507f1f77bcf86cd799439012',
+      name: 'Kevin',
+      email: 'kevin@example.com',
+      created_at: new Date().toISOString(),
+    });
+  });
+
+  it('validates and submits a new poll from CreatePollPage', async () => {
+    const user = userEvent.setup();
+    vi.mocked(pollsApi.createPoll).mockResolvedValue({
+      ...samplePoll,
+      is_owner: true,
+    });
+    vi.mocked(pollsApi.getPoll).mockResolvedValue({
+      ...samplePoll,
+      is_owner: true,
+    });
+
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/polls/new']}>
+          <Routes>
+            <Route path="/polls/new" element={<CreatePollPage />} />
+            <Route path="/polls/:id" element={<PollPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /create poll/i }));
+    expect(
+      await screen.findByText(/question must be between 5 and 200 characters/i),
+    ).toBeInTheDocument();
+
+    await user.type(
+      screen.getByLabelText(/question/i),
+      'Which snack wins Friday standup?',
+    );
+    await user.type(screen.getByLabelText('Option 1'), 'Samosas');
+    await user.type(screen.getByLabelText('Option 2'), 'Cookies');
+    await user.click(screen.getByRole('button', { name: /create poll/i }));
+
+    await waitFor(() => {
+      expect(pollsApi.createPoll).toHaveBeenCalledWith(
+        expect.objectContaining({
+          question: 'Which snack wins Friday standup?',
+          options: ['Samosas', 'Cookies'],
+          status: 'open',
+        }),
+      );
+    });
+  });
+
+  it('allows a visitor to select an option and submit a vote on PollPage', async () => {
+    const user = userEvent.setup();
+    vi.mocked(pollsApi.getPoll).mockResolvedValue(samplePoll);
+    vi.mocked(pollsApi.castVote).mockResolvedValue({
+      ...samplePoll,
+      has_voted: true,
+      voted_option_id: 'opt_1',
+      total_votes: 6,
+      version: 6,
+      options: [
+        { id: 'opt_1', text: 'Samosas', count: 4 },
+        { id: 'opt_2', text: 'Cookies', count: 2 },
+      ],
+    });
+
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={[`/polls/${samplePoll.id}`]}>
+          <Routes>
+            <Route path="/polls/:id" element={<PollPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    expect(
+      await screen.findByText('Which snack wins Friday standup?'),
+    ).toBeInTheDocument();
+
+    const submitBtn = screen.getByRole('button', { name: /submit vote/i });
+    expect(submitBtn).toBeDisabled();
+
+    await user.click(screen.getByRole('radio', { name: 'Samosas' }));
+    expect(submitBtn).toBeEnabled();
+    await user.click(submitBtn);
+
+    await waitFor(() => {
+      expect(pollsApi.castVote).toHaveBeenCalledWith(samplePoll.id, 'opt_1');
+    });
+    expect(await screen.findByText(/your vote is in/i)).toBeInTheDocument();
+    expect(screen.getByText('6 votes')).toBeInTheDocument();
+  });
+});
