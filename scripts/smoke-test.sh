@@ -40,8 +40,21 @@ for attempt in 1 2 3 4 5; do
   sleep 1
 done
 
-echo "5. Casting anonymous vote..."
-VOTE_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -c "$TMP_VOTER" \
+echo "5. Verifying anonymous vote is rejected..."
+ANON_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+  -X POST "${BASE_URL}/api/polls/${POLL_ID}/vote" \
+  -H "Content-Type: application/json" \
+  -d '{"option_id":"opt_1"}')
+test "$ANON_STATUS" -eq 401
+echo "   Anonymous vote rejected (HTTP 401)"
+
+VOTER_EMAIL="smoke_voter_$(date +%s)@example.com"
+curl -sf -c "$TMP_VOTER" -X POST "${BASE_URL}/api/auth/signup" \
+  -H "Content-Type: application/json" \
+  -d "{\"name\":\"Smoke Voter\",\"email\":\"${VOTER_EMAIL}\",\"password\":\"smoke-password-123\"}" > /dev/null
+
+echo "5b. Casting authenticated vote..."
+VOTE_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -b "$TMP_VOTER" \
   -X POST "${BASE_URL}/api/polls/${POLL_ID}/vote" \
   -H "Content-Type: application/json" \
   -d '{"option_id":"opt_1"}')
@@ -66,7 +79,7 @@ echo "8. Closing poll..."
 curl -sf -b "$TMP_OWNER" -X POST "${BASE_URL}/api/polls/${POLL_ID}/close" > /dev/null
 
 echo "9. Verifying vote on closed poll is rejected..."
-CLOSED_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+CLOSED_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -b "$TMP_VOTER" \
   -X POST "${BASE_URL}/api/polls/${POLL_ID}/vote" \
   -H "Content-Type: application/json" \
   -d '{"option_id":"opt_1"}')

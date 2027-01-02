@@ -129,6 +129,18 @@ test.describe('PulsePoll E2E suite', () => {
         options: ['Server-Sent Events', 'WebSockets', 'Long Polling'],
       });
 
+      // Anonymous visitors are prompted to log in instead of voting
+      const anonCtx = await browser.newContext();
+      const anonPage = await anonCtx.newPage();
+      await anonPage.goto(`/polls/${pollId}`);
+      await expect(anonPage.getByRole('heading', { name: /log in to vote/i })).toBeVisible();
+      await expect(anonPage.getByRole('button', { name: /submit vote/i })).toHaveCount(0);
+      await anonCtx.close();
+
+      // Voter signs in with a free account before voting
+      await signupOwner(voterPage, 'E2E Voter', uniqueEmail('e2e_voter'), 'password-12345');
+      await closeShareModalIfOpen(ownerPage);
+
       // Share modal opens automatically with QR code SVG
       await expect(ownerPage.getByRole('dialog')).toBeVisible();
       await expect(ownerPage.locator('[role="dialog"] svg').first()).toBeVisible();
@@ -215,6 +227,9 @@ test.describe('PulsePoll E2E suite', () => {
       });
       await closeShareModalIfOpen(ownerPage);
 
+      // Voter needs an account to vote
+      await signupOwner(voterPage, 'Privacy Voter', uniqueEmail('e2e_privacy_voter'), 'password-12345');
+
       // Owner can still see results
       await expect(ownerPage.getByRole('list', { name: /poll results/i })).toBeVisible();
 
@@ -259,11 +274,16 @@ test.describe('PulsePoll E2E suite', () => {
         options: ['Yes', 'No'],
       });
 
-      // Unauthenticated caller cannot close or delete
+      // Unauthenticated caller cannot close or delete or vote
       const unauthClose = await strangerPage.request.post(`/api/polls/${pollId}/close`);
       expect(unauthClose.status()).toBe(401);
+      const unauthVote = await strangerPage.request.post(`/api/polls/${pollId}/vote`, {
+        data: { option_id: 'opt_1' },
+      });
+      expect(unauthVote.status()).toBe(401);
 
-      // Stranger gets 200 on first vote, 409 on second vote
+      // Signed-up stranger gets 200 on first vote, 409 on second vote
+      await signupOwner(strangerPage, 'API Stranger', uniqueEmail('e2e_stranger'), 'password-12345');
       const vote1 = await strangerPage.request.post(`/api/polls/${pollId}/vote`, {
         data: { option_id: 'opt_1' },
       });

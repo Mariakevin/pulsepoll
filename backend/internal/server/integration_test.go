@@ -62,7 +62,9 @@ func setupIntegrationServer(t *testing.T) (*httptest.Server, *storage.Mongo, fun
 		CookieSecure:     false,
 		CookieSameSite:   "lax",
 		RateLimitEnabled: false,
-		MaxBodyBytes:     1 << 20,
+		// Integration suite exercises the legacy anonymous-voter path.
+		RequireAuthToVote: false,
+		MaxBodyBytes:      1 << 20,
 	}
 
 	router := server.NewRouter(server.Dependencies{

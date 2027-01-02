@@ -30,13 +30,12 @@ All Viewers ◀──SSE /api/polls/:id/events──── Multiplexed Hub ◀�
 - If Redis restarts or a poll's cache TTL expires, the next read or vote checks `poll:{id}:ready`, acquires a short distributed lock (`SET NX PX`), and rebuilds counts + voters from MongoDB automatically.
 - Each vote increments a monotonic `poll:{id}:version` counter inside Redis Lua so out-of-order events can never move UI bars backward.
 
-### Duplicate-Vote Strategy & Tradeoffs
-- **Logged-in users** are keyed by `user:<object_id>` so they cannot vote twice across devices.
-- **Anonymous voters** receive an `HttpOnly`, HMAC-SHA256-signed `pulsepoll_voter` cookie (`anon:<random_id>`). Tampering invalidates the signature.
-- **Identity-switch protection:** voting anonymously then logging in (or vice versa) in the same browser still counts as one vote — the vote handler checks both the anonymous and user identities (linked in Redis at login/vote time) against MongoDB/Redis before inserting. Clearing cookies *and* local storage still resets an anonymous identity (accepted tradeoff above). Set `REQUIRE_AUTH_TO_VOTE=true` to disable anonymous voting entirely.
+### Voting Auth & Duplicate-Vote Strategy
+- **Login required to vote (default):** Anonymous voting is off by default (code default, `docker-compose.yml`, and `render.yaml`). Someone who only has a poll link can view the poll and live results, but must log in or sign up before casting a vote. Creating and managing polls already required authentication and ownership.
+- **Logged-in users** are keyed by `user:<object_id>` so they cannot vote twice across devices, combined with Redis per-IP-per-poll rate limiting (`30 req/min`).
+- **Optional anonymous mode (`ALLOW_ANONYMOUS_VOTING=true`):** anonymous voters receive an `HttpOnly`, HMAC-SHA256-signed `pulsepoll_voter` cookie (`anon:<random_id>`), with HMAC-signed `X-Voter-Token` fallback. Identity-switch protection links anonymous and user identities in Redis so logging in or out in the same browser still counts as one vote; clearing cookies *and* local storage resets an anonymous identity (accepted tradeoff of that optional mode).
 - **Cross-site resilience (`.onrender.com` / Safari / Brave / Incognito):** Because Render static and web services sit on separate subdomains under the Public Suffix List, browsers that block third-party cookies may drop cross-site cookies. To stay resilient, the backend also returns the JWT (stored in `sessionStorage` and sent via `Authorization: Bearer`) and echoes the HMAC-signed opaque voter token (stored in `localStorage` and sent via `X-Voter-Token`). Cookies remain primary; both headers are strictly verified server-side.
-- Combined with Redis per-IP-per-poll rate limiting (`30 req/min`).
-- *Tradeoff:* Clearing browser cookies and local storage allows an anonymous visitor to vote again. That keeps voting frictionless (no forced login for the audience) while preventing accidental or casual double voting.
+- In the default login-required mode, a vote is tied to a real account and cannot be reset by clearing browser data.
 
 ## Data Design & Architecture Decisions
 
@@ -132,7 +131,7 @@ This tests health check, signup, poll creation, live SSE snapshot + `vote_update
 | `PATCH` | `/api/polls/:id` | Owner | Edit poll metadata, status, or options (options locked once votes exist) |
 | `POST` | `/api/polls/:id/close` | Owner | Close poll and broadcast `poll_closed` live |
 | `DELETE` | `/api/polls/:id` | Owner | Delete poll, its votes, and Redis keys; broadcast `poll_deleted` |
-| `POST` | `/api/polls/:id/vote` | Optional | Validate & record vote, update Redis atomically, broadcast `vote_updated` |
+| `POST` | `/api/polls/:id/vote` | Login required (default) | Validate & record vote, update Redis atomically, broadcast `vote_updated` |
 | `GET` | `/api/polls/:id/events` | Optional | Server-Sent Events stream (`snapshot`, `vote_updated`, `poll_updated`, `poll_closed`, `poll_deleted`, `resync`) |
 
 ## Running Tests
@@ -182,14 +181,14 @@ You can deploy the entire stack on free/low-cost tiers using **MongoDB Atlas** +
    - `VITE_API_BASE_URL=https://your-backend.example.com`
 5. **Verify**:
    - `GET https://your-backend.example.com/api/health` returns `{"status":"ok","mongo":"ok","redis":"ok"}`.
-   - Create a poll, open the share link in an incognito window, vote, and confirm the owner tab updates instantly without refreshing.
+   - Create a poll, open the share link in an incognito window, sign in as a voter, vote, and confirm the owner tab updates instantly without refreshing.
 
 ## Submission Checklist (GUVI Internship)
 
 - [x] Push this repository to a **public GitHub repo** (ensure `.env` is not committed). — https://github.com/Mariakevin/pulsepoll
 - [x] Deploy the frontend, backend, MongoDB, and Redis to a **working public HTTPS URL**. — https://pulsepoll-web-jj99.onrender.com
 - [ ] Record the **mandatory 3–5 minute video** (unlisted YouTube or public Google Drive link) covering:
-  - Demo: signup/login → create poll → copy/QR share → vote from a second browser/incognito → live update without refresh.
+  - Demo: signup/login → create poll → copy/QR share → vote from a second browser/incognito (sign in as a voter) → live update without refresh.
   - Explain MongoDB vs Redis responsibilities.
   - Share the **one challenge that gave you the most trouble** and how you solved it.
   - Honestly state **which AI tools you used**, where they helped, and where they got in the way.

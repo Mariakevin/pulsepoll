@@ -127,9 +127,11 @@ func Load() (*Config, error) {
 		return nil, errors.New("COOKIE_SECURE must be true when COOKIE_SAMESITE is none")
 	}
 
-	requireAuthToVote, err := getEnvBool("REQUIRE_AUTH_TO_VOTE", false)
+	// Voting requires an authenticated account by default. Anonymous link
+	// voting is opt-in only via ALLOW_ANONYMOUS_VOTING=true.
+	allowAnonymousVoting, err := getEnvBool("ALLOW_ANONYMOUS_VOTING", false)
 	if err != nil {
-		return nil, fmt.Errorf("REQUIRE_AUTH_TO_VOTE must be a boolean: %w", err)
+		return nil, fmt.Errorf("ALLOW_ANONYMOUS_VOTING must be a boolean: %w", err)
 	}
 
 	rateLimitEnabled, err := getEnvBool("RATE_LIMIT_ENABLED", true)
@@ -152,7 +154,7 @@ func Load() (*Config, error) {
 		CookieSecure:      cookieSecure,
 		CookieSameSite:    cookieSameSite,
 		CookieDomain:      strings.TrimSpace(os.Getenv("COOKIE_DOMAIN")),
-		RequireAuthToVote: requireAuthToVote,
+		RequireAuthToVote: !allowAnonymousVoting,
 		RateLimitEnabled:  rateLimitEnabled,
 		MaxBodyBytes:      1 << 20, // 1 MiB
 		TrustedProxies:    parseTrustedProxies(),

@@ -18,6 +18,7 @@ import * as pollsApi from '../api/polls';
 import { preloadHandlers, preloadRoute } from '../utils/preloadRoutes';
 import { ApiError } from '../api/client';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { useAuth } from '../context/AuthContext';
 import { ConnectionBadge } from '../components/ConnectionBadge';
 import { Layout } from '../components/Layout';
 import { PollStatusBadge } from '../components/PollStatusBadge';
@@ -43,6 +44,7 @@ export function PollPage() {
   const justCreated = Boolean(
     (location.state as { justCreated?: boolean } | null)?.justCreated,
   );
+  const { user, loading: authLoading } = useAuth();
 
   const [poll, setPoll] = useState<Poll | null>(null);
   const [loading, setLoading] = useState(true);
@@ -297,7 +299,11 @@ export function PollPage() {
     } catch (err) {
       if (err instanceof ApiError) {
         setVoteError(err.message);
-        if (err.code === 'ALREADY_VOTED' || err.code === 'POLL_CLOSED') {
+        if (
+          err.code === 'ALREADY_VOTED' ||
+          err.code === 'POLL_CLOSED' ||
+          err.code === 'AUTH_REQUIRED'
+        ) {
           void fetchPollState();
         }
       } else {
@@ -597,8 +603,46 @@ export function PollPage() {
           </div>
         ) : null}
 
-        {/* Voting form */}
-        {canVote ? (
+        {/* Voting form (login required) */}
+        {canVote && authLoading ? (
+          <div
+            aria-busy="true"
+            className="mt-7 rounded-lg border border-line bg-surface/60 px-4 py-5 text-center text-sm text-body"
+          >
+            Checking your session…
+          </div>
+        ) : canVote && !user ? (
+          <section
+            className="mt-7 rounded-xl border border-line bg-surface/60 p-5"
+            aria-label="Log in to vote"
+          >
+            <h2 className="font-display text-lg font-bold tracking-tight text-ink">
+              Log in to vote
+            </h2>
+            <p className="mt-1 text-sm leading-relaxed text-body">
+              Voting needs a free PulsePoll account so each person gets one
+              counted vote.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2.5">
+              <Link
+                {...preloadHandlers('login')}
+                to="/login"
+                state={{ from: `${location.pathname}${location.search}` }}
+                className="inline-flex items-center rounded-md bg-cta btn-press px-4 py-2.5 text-sm font-semibold text-on-cta transition hover:bg-ink-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2"
+              >
+                Log in to vote
+              </Link>
+              <Link
+                {...preloadHandlers('signup')}
+                to="/signup"
+                state={{ from: `${location.pathname}${location.search}` }}
+                className="inline-flex items-center rounded-md border border-line-strong bg-white px-4 py-2.5 text-sm font-semibold text-ink transition hover:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2"
+              >
+                Create free account
+              </Link>
+            </div>
+          </section>
+        ) : canVote ? (
           <section className="mt-7" aria-label="Cast your vote">
             <fieldset
               disabled={submittingVote}
@@ -695,7 +739,9 @@ export function PollPage() {
                 <EyeOff className="h-5 w-5" aria-hidden="true" />
               </div>
               <p className="mt-3 font-display text-sm font-bold text-ink">
-                Results unlock after you vote
+                {user
+                  ? 'Results unlock after you vote'
+                  : 'Log in and vote to unlock results'}
               </p>
               <p className="mt-1 text-xs text-body">
                 The poll creator hid live breakdowns so early votes don&apos;t

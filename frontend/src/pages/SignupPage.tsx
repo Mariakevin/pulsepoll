@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { Layout } from '../components/Layout';
 import { ApiError } from '../api/client';
@@ -10,6 +10,12 @@ export function SignupPage() {
   useDocumentTitle('Create account');
   const { signup } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const rawFrom = (location.state as { from?: string } | null)?.from;
+  const from =
+    rawFrom && rawFrom.startsWith('/') && !rawFrom.startsWith('//')
+      ? rawFrom
+      : '/dashboard';
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -48,7 +54,7 @@ export function SignupPage() {
     setSubmitting(true);
     try {
       await signup(name.trim(), email.trim(), password);
-      navigate('/dashboard', { replace: true });
+      navigate(from, { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.fields) setFields(err.fields);
@@ -75,7 +81,7 @@ export function SignupPage() {
             Create your account
           </h1>
           <p className="mt-2 text-sm text-body">
-            Launch shareable polls and see audience votes in real time.
+            Create polls, cast your vote, and watch results update live.
           </p>
         </div>
 
@@ -203,6 +209,7 @@ export function SignupPage() {
             Already have an account?{' '}
             <Link
               to="/login"
+              state={{ from }}
               className="font-semibold text-ink underline decoration-2 underline-offset-4 hover:text-ink underline decoration-2 underline-offset-4"
             >
               Log in

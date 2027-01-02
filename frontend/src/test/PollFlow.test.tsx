@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as authApi from '../api/auth';
 import * as pollsApi from '../api/polls';
+import { ApiError } from '../api/client';
 import { AuthProvider } from '../context/AuthContext';
 import { CreatePollPage } from '../pages/CreatePollPage';
 import { LandingPage } from '../pages/LandingPage';
@@ -106,7 +107,7 @@ describe('PulsePoll main flows', () => {
     });
   });
 
-  it('allows a visitor to select an option and submit a vote on PollPage', async () => {
+  it('allows a logged-in visitor to select an option and submit a vote on PollPage', async () => {
     const user = userEvent.setup();
     vi.mocked(pollsApi.getPoll).mockResolvedValue(samplePoll);
     vi.mocked(pollsApi.castVote).mockResolvedValue({
@@ -147,6 +148,37 @@ describe('PulsePoll main flows', () => {
     });
     expect(await screen.findByText(/your vote is in/i)).toBeInTheDocument();
     expect(screen.getByText('6 votes')).toBeInTheDocument();
+  });
+
+  it('gates voting behind login for anonymous link visitors', async () => {
+    vi.mocked(authApi.fetchMe).mockRejectedValueOnce(
+      new ApiError(401, { error: 'Unauthorized', code: 'UNAUTHORIZED' }),
+    );
+    vi.mocked(pollsApi.getPoll).mockResolvedValue(samplePoll);
+
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={[`/polls/${samplePoll.id}`]}>
+          <Routes>
+            <Route path="/polls/:id" element={<PollPage />} />
+            <Route path="/login" element={<div>login page</div>} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: /log in to vote/i }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /submit vote/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^log in to vote$/i })).toHaveAttribute(
+      'href',
+      '/login',
+    );
+    expect(screen.getByRole('link', { name: /create free account/i })).toHaveAttribute(
+      'href',
+      '/signup',
+    );
   });
 
   it('renders readable dark-card heading, single-vote local demo, and join-by-link on LandingPage', async () => {

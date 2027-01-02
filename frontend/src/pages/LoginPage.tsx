@@ -11,7 +11,11 @@ export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from || '/dashboard';
+  const rawFrom = (location.state as { from?: string } | null)?.from;
+  const from =
+    rawFrom && rawFrom.startsWith('/') && !rawFrom.startsWith('//')
+      ? rawFrom
+      : '/dashboard';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -65,7 +69,7 @@ export function LoginPage() {
             Welcome back
           </h1>
           <p className="mt-2 text-sm text-body">
-            Log in to create polls and monitor live results.
+            Log in to vote, create polls, and monitor live results.
           </p>
         </div>
 
@@ -165,6 +169,7 @@ export function LoginPage() {
             Don&apos;t have an account?{' '}
             <Link
               to="/signup"
+              state={{ from }}
               className="font-semibold text-ink underline decoration-2 underline-offset-4 hover:text-ink underline decoration-2 underline-offset-4"
             >
               Sign up

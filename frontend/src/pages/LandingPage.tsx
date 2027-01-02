@@ -229,7 +229,7 @@ export function LandingPage() {
                   Reset preview
                 </button>
               ) : (
-                <span>No account needed to vote</span>
+                <span>Free account to vote — one vote each</span>
               )}
             </div>
           </div>
@@ -289,7 +289,8 @@ export function LandingPage() {
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-neutral-300">
               Create a poll, share the link or QR code, and watch every vote
-              land. No app to install and no account needed for your audience.
+              land. No app to install — your audience votes with a free account,
+              one vote each.
             </p>
             <Link
               onMouseEnter={() => {
