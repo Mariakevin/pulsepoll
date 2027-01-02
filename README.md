@@ -183,15 +183,3 @@ You can deploy the entire stack on free/low-cost tiers using **MongoDB Atlas** +
    - `GET https://your-backend.example.com/api/health` returns `{"status":"ok","mongo":"ok","redis":"ok"}`.
    - Create a poll, open the share link in an incognito window, sign in as a voter, vote, and confirm the owner tab updates instantly without refreshing.
 
-## Submission Checklist (GUVI Internship)
-
-- [x] Push this repository to a **public GitHub repo** (ensure `.env` is not committed). — https://github.com/Mariakevin/pulsepoll
-- [x] Deploy the frontend, backend, MongoDB, and Redis to a **working public HTTPS URL**. — https://pulsepoll-web-jj99.onrender.com
-- [ ] Record the **mandatory 3–5 minute video** (unlisted YouTube or public Google Drive link) covering:
-  - Demo: signup/login → create poll → copy/QR share → vote from a second browser/incognito (sign in as a voter) → live update without refresh.
-  - Explain MongoDB vs Redis responsibilities.
-  - Share the **one challenge that gave you the most trouble** and how you solved it.
-  - Honestly state **which AI tools you used**, where they helped, and where they got in the way.
-- [ ] Email the **GitHub repo link**, **live deployed link**, and **video link** to `devhiring@hclguvi.com`.
-
-> **Interview prep reminder:** Make sure you understand every design decision in this repo—the auth cookie flow, MongoDB unique index `(poll_id, voter_key)`, the Redis Lua script and cold-cache hydration lock, how the multiplexed Pub/Sub Hub fans out SSE streams without opening one Redis connection per viewer, and why `WriteTimeout: 0` and `X-Accel-Buffering: no` matter for SSE.
